@@ -1,0 +1,2946 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>SILOG-JKT · Informasi Bantuan dan Distribusi Logistik DKI Jakarta</title>
+
+  <!-- Google Fonts: DM Sans & DM Serif Display -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['DM Sans', 'system-ui', 'sans-serif'],
+            display: ['DM Serif Display', 'Georgia', 'serif'],
+          },
+          colors: {
+            navy: {
+              850: '#1C1917',
+              900: '#111111',
+              950: '#09090B',
+            },
+            bpbd: {
+              orange: '#E05A22',
+              orangeHover: '#C24614',
+              amber: '#F59E0B',
+              blue: '#8A3310',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Leaflet 1.9.4 CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <!-- Chart.js 4.4.1 CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+
+  <style>
+    :root {
+      --terra: #E05A22;
+      --terra-deep: #A83810;
+      --sand: #F7F1E3;
+      --paper: #FFFDF9;
+      --ink: #111111;
+      --muted: #6E655A;
+      --line: #E3DAC8;
+      --lime: #9CD14A;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background-color: var(--sand);
+      color: var(--ink);
+      font-family: 'DM Sans', system-ui, sans-serif;
+    }
+    .font-display {
+      font-family: 'DM Serif Display', Georgia, serif;
+    }
+
+    /* Hero Terracotta & Jakarta Skyline + Relief Silhouette */
+    .civic-hero {
+      position: relative;
+      background: linear-gradient(135deg, #E35D24 0%, #D9511B 60%, #C84412 100%);
+      color: #FFFDF9;
+      overflow: hidden;
+      border-bottom: 1px solid #C24614;
+    }
+    .hero-silhouette-bg {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+    }
+
+    /* Map Container */
+    #jakartaMap {
+      background-color: #EDE6D6;
+      background-image:
+        linear-gradient(to right, rgba(168, 56, 16, 0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(168, 56, 16, 0.08) 1px, transparent 1px);
+      background-size: 28px 28px;
+      z-index: 10;
+    }
+    .leaflet-container {
+      font-family: 'DM Sans', sans-serif !important;
+      background: transparent !important;
+    }
+    .leaflet-popup-content-wrapper {
+      border-radius: 12px !important;
+      box-shadow: 0 12px 28px -6px rgba(17, 17, 17, 0.22) !important;
+    }
+
+    @keyframes pulse-ring {
+      0% { transform: scale(0.85); opacity: 0.85; }
+      70% { transform: scale(1.7); opacity: 0; }
+      100% { transform: scale(1.7); opacity: 0; }
+    }
+    .marker-pulse::before {
+      content: '';
+      position: absolute;
+      inset: -4px;
+      border-radius: 9999px;
+      background: #E05A22;
+      animation: pulse-ring 1.8s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+      z-index: -1;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- TOAST NOTIFICATION CONTAINER -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-[9999] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- TOP EMERGENCY MASTHEAD -->
+  <div class="bg-[#111111] text-[#F7F1E3] text-xs border-b border-stone-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <span class="tracking-widest text-[10px] font-bold uppercase text-[#F5B08B]">PUSAT INFORMASI LOGISTIK DKI JAKARTA</span>
+        <span class="hidden sm:inline text-stone-400">· Transparansi Kejadian, Posko, & Penyaluran Bantuan</span>
+      </div>
+      <div class="flex items-center gap-3 ml-auto">
+        <span class="text-stone-300 flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-[#9CD14A] inline-block"></span>
+          Pembaruan: <strong id="globalLastUpdated" class="text-white font-semibold">31 Okt 2026, 11:30 WIB</strong>
+        </span>
+        <button type="button" onclick="resetDatabaseToDefault()" class="text-[11px] bg-stone-800 hover:bg-stone-700 text-stone-200 px-2.5 py-1 rounded border border-stone-700 transition">
+          Pulihkan Data Awal
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN NAVBAR -->
+  <header class="sticky top-0 z-40 bg-[#FFFDF9]/95 backdrop-blur-md border-b border-[#E3DAC8]">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+
+      <!-- BRAND LOGO SILOG-JKT -->
+      <a href="#beranda" onclick="event.preventDefault(); navigateDefaultByRole();" class="flex items-center gap-3 group focus:outline-none">
+        <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[#111111] flex items-center justify-center p-2 shadow-sm">
+          <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
+            <polygon points="24,3 42,13.5 42,34.5 24,45 6,34.5 6,13.5" stroke="#E05A22" stroke-width="2.2" fill="#1C1917"/>
+            <path d="M16 34H32L30 30.5H18L16 34Z" fill="#F7F1E3"/>
+            <path d="M22.4 30.5L23.2 15H24.8L25.6 30.5H22.4Z" fill="#FFFDF9"/>
+            <path d="M24 8C24 8 26.2 10.6 25.5 12.6C25.1 13.6 24 14 24 14C24 14 22.9 13.6 22.5 12.6C21.8 10.6 24 8 24 8Z" fill="#E05A22"/>
+            <rect x="11" y="21" width="6" height="6" rx="1" fill="#E05A22"/>
+            <rect x="31" y="21" width="6" height="6" rx="1" fill="#9CD14A"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-1.5">
+            <span class="font-sans font-extrabold text-lg sm:text-xl tracking-tight text-[#111111]">SILOG<span class="text-[#E05A22]">-JKT</span></span>
+            <span class="hidden sm:inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#F7F1E3] text-[#8A3310] border border-[#E3DAC8]">DKI Jakarta</span>
+          </div>
+          <p class="text-[11px] text-[#6E655A] leading-tight hidden sm:block">Sistem Informasi Bantuan & Distribusi Logistik</p>
+        </div>
+      </a>
+
+      <!-- STRICT ROLE-BASED NAVIGATION -->
+      <nav aria-label="Navigasi Pengguna" class="flex items-center gap-1.5 bg-[#F7F1E3] p-1 rounded-xl border border-[#E3DAC8] overflow-x-auto max-w-full order-3 lg:order-2 w-full lg:w-auto">
+        <button type="button" onclick="switchActorView('masyarakat')" id="actor-btn-masyarakat" class="actor-pill flex-1 lg:flex-initial px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 whitespace-nowrap bg-[#111111] text-white shadow-sm">
+          <span>🗺️ Portal Masyarakat</span>
+        </button>
+        <button type="button" onclick="switchActorView('donatur')" id="actor-btn-donatur" class="actor-pill flex-1 lg:flex-initial px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5 whitespace-nowrap text-[#6E655A] hover:text-[#111111]">
+          <span>🤝 Portal Donatur</span>
+          <span id="badgeUrgentCount" class="px-1.5 py-0.5 text-[10px] rounded-full bg-[#E05A22]/15 text-[#A83810] font-bold">14</span>
+        </button>
+        <button type="button" onclick="switchActorView('bpbd')" id="actor-btn-bpbd" class="actor-pill hidden flex-1 lg:flex-initial px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition items-center justify-center gap-1.5 whitespace-nowrap text-[#6E655A] hover:text-[#111111]">
+          <span>📊 Ruang Kendali BPBD</span>
+        </button>
+        <button type="button" onclick="switchActorView('posko')" id="actor-btn-posko" class="actor-pill hidden flex-1 lg:flex-initial px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition items-center justify-center gap-1.5 whitespace-nowrap text-[#6E655A] hover:text-[#111111]">
+          <span>⛺ Ruang Kerja Posko</span>
+        </button>
+      </nav>
+
+      <!-- AUTH / SESSION -->
+      <div class="flex items-center gap-2 order-2 lg:order-3">
+        <div id="authLoggedOut">
+          <button type="button" onclick="openLoginModal()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#111111] hover:bg-[#2A2623] text-white text-xs sm:text-sm font-semibold transition">
+            <svg class="w-4 h-4 text-[#E05A22]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+            <span>Login</span>
+          </button>
+        </div>
+
+        <div id="authLoggedIn" class="hidden items-center gap-2">
+          <div class="text-right">
+            <div class="flex items-center justify-end gap-1.5">
+              <span id="sessionRoleBadge" class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-[#E05A22] text-white">BPBD</span>
+              <span id="sessionUserName" class="text-xs sm:text-sm font-bold text-[#111111]">bpbd_andi</span>
+            </div>
+            <p id="sessionSubInfo" class="text-[10px] text-[#6E655A] hidden sm:block">Sesi aktif</p>
+          </div>
+          <button type="button" onclick="logoutUser()" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 text-xs font-semibold transition">
+            Keluar
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 1: PORTAL PUBLIK (MASYARAKAT & DONATUR - TANPA LOGIN)            -->
+  <!-- ===================================================================== -->
+  <div id="view-public" class="flex-1">
+
+    <!-- HERO SECTION: COPYWRITING & LAYOUT IMAGE_78028A + JAKARTA SKYLINE SILHOUETTE -->
+    <section class="civic-hero">
+      <div class="hero-silhouette-bg" aria-hidden="true">
+        <svg viewBox="0 0 1440 540" preserveAspectRatio="xMidYMax slice" class="w-full h-full">
+          <!-- Jakarta City Skyline Silhouette -->
+          <g fill="#A83810" opacity="0.40">
+            <rect x="0" y="420" width="1440" height="120"/>
+            <!-- Gedung Pencakar Langit Sudirman - Thamrin -->
+            <rect x="45" y="280" width="52" height="150" rx="2"/>
+            <rect x="108" y="235" width="60" height="195" rx="2"/>
+            <rect x="124" y="210" width="28" height="26"/>
+            <rect x="180" y="305" width="48" height="125"/>
+            <rect x="240" y="250" width="64" height="180"/>
+            <polygon points="240,250 272,218 304,250"/>
+            <!-- Tugu Selamat Datang Bundaran HI -->
+            <ellipse cx="385" cy="414" rx="56" ry="11"/>
+            <rect x="376" y="325" width="18" height="90"/>
+            <path d="M360 322 Q385 304 410 322" stroke="#A83810" stroke-width="5" fill="none"/>
+            <!-- Menara Perkantoran Tengah -->
+            <rect x="470" y="215" width="56" height="215"/>
+            <rect x="536" y="268" width="68" height="162"/>
+            <rect x="615" y="242" width="48" height="188"/>
+            <!-- Pepohonan Taman Kota -->
+            <circle cx="705" cy="395" r="28"/>
+            <circle cx="738" cy="388" r="32"/>
+            <circle cx="772" cy="398" r="26"/>
+            <!-- Monumen Nasional (Proportional Landmark) -->
+            <polygon points="798,420 874,420 861,398 811,398"/>
+            <polygon points="828,398 831,248 841,248 844,398"/>
+            <rect x="825" y="240" width="22" height="8"/>
+            <path d="M836 220 C841 228 840 236 836 240 C832 236 831 228 836 220 Z"/>
+            <!-- Skyline Kanan -->
+            <rect x="910" y="255" width="60" height="175"/>
+            <rect x="980" y="205" width="56" height="225"/>
+            <rect x="1002" y="180" width="12" height="28"/>
+            <rect x="1048" y="275" width="64" height="155"/>
+          </g>
+
+          <!-- Ilustrasi Siluet Tim Penanganan Bencana & Penyaluran Logistik -->
+          <g fill="#8A2B09" opacity="0.54" transform="translate(1095, 300)">
+            <path d="M-40 140 Q20 126 80 140 T200 140 T320 140 L320 240 L-40 240 Z"/>
+            <path d="M25 116 Q125 134 225 116 L212 136 Q125 150 38 136 Z"/>
+            <circle cx="78" cy="68" r="12"/>
+            <path d="M64 66 Q78 52 92 66 Z"/>
+            <path d="M62 84 L94 84 L98 119 L58 119 Z"/>
+            <rect x="102" y="88" width="34" height="28" rx="3"/>
+            <line x1="102" y1="100" x2="136" y2="100" stroke="#E05A22" stroke-width="2.5"/>
+            <circle cx="164" cy="72" r="11"/>
+            <path d="M148 87 L180 87 L184 119 L144 119 Z"/>
+            <path d="M134 98 L152 94" stroke="#8A2B09" stroke-width="7" stroke-linecap="round"/>
+          </g>
+        </svg>
+      </div>
+
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-14 relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        <!-- LEFT COLUMN: COPYWRITING & 2 FIELD PHOTO CARDS -->
+        <div class="lg:col-span-7 space-y-5">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-black/20 border border-white/15 text-[11px] font-bold tracking-wider uppercase text-orange-50">
+            <span class="w-2 h-2 rounded-full bg-[#9CD14A]"></span>
+            INFORMASI PUBLIK · PROVINSI DKI JAKARTA
+          </div>
+
+          <h1 class="font-display text-4xl sm:text-5xl lg:text-[54px] leading-[1.06] text-[#F7F1E3]">
+            Bantuan harus sampai.<br>Informasi harus terbuka.
+          </h1>
+
+          <p class="text-sm sm:text-base text-[#EFE4CE] max-w-xl leading-relaxed">
+            SILOG-JKT menghubungkan catatan kejadian bencana, lokasi posko pengungsian, dan kebutuhan logistik warga agar setiap paket bantuan diarahkan tepat ke titik yang paling membutuhkan.
+          </p>
+
+          <div class="flex flex-wrap items-center gap-3 pt-1">
+            <button type="button" onclick="switchPublicView('bencana')" class="px-5 py-3 rounded-full bg-[#111111] hover:bg-stone-900 text-white text-xs sm:text-sm font-bold shadow-lg transition flex items-center gap-2">
+              <span>Lihat peta dan lokasi posko</span>
+              <span>↗</span>
+            </button>
+            <button type="button" onclick="switchPublicView('donasi')" class="px-5 py-3 rounded-full bg-white/10 hover:bg-white/20 text-white border border-white/30 text-xs sm:text-sm font-bold transition">
+              Daftar kebutuhan bantuan posko →
+            </button>
+          </div>
+
+          <!-- 2 KARTU DOKUMENTASI FOTO LAPANGAN -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2">
+            <div class="rounded-2xl overflow-hidden bg-[#1C1917] shadow-lg border border-black/20 flex flex-col">
+              <div class="h-32 sm:h-36 w-full overflow-hidden bg-stone-800">
+                <img src="https://images.unsplash.com/photo-1593113598332-cd288d649433?auto=format&fit=crop&w=700&q=80" alt="Penyortiran paket pangan dan air bersih" class="w-full h-full object-cover object-center">
+              </div>
+              <div class="p-3 bg-[#1C1917] text-white flex items-end justify-between gap-2 flex-1">
+                <p class="text-[11px] leading-snug text-stone-200">Penyortiran paket pangan & air bersih sebelum diberangkatkan ke posko.</p>
+                <span class="text-[10px] font-bold uppercase tracking-wider text-[#9CD14A] shrink-0">LAPANGAN</span>
+              </div>
+            </div>
+
+            <div class="rounded-2xl overflow-hidden bg-[#1C1917] shadow-lg border border-black/20 flex flex-col">
+              <div class="h-32 sm:h-36 w-full overflow-hidden bg-stone-800">
+                <img src="https://images.unsplash.com/photo-1547683905-f686c993aae5?auto=format&fit=crop&w=700&q=80" alt="Pemantauan genangan luapan kali dan rob pesisir utara Jakarta" class="w-full h-full object-cover object-center">
+              </div>
+              <div class="p-3 bg-[#1C1917] text-white flex items-end justify-between gap-2 flex-1">
+                <p class="text-[11px] leading-snug text-stone-200">Pemantauan genangan luapan kali & rob pesisir utara Jakarta.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT COLUMN: KARTU DKI JAKARTA · SIAGA LOGISTIK -->
+        <div class="lg:col-span-5">
+          <div class="bg-[#FFFDF9] text-[#111111] rounded-3xl p-6 sm:p-7 shadow-2xl border border-[#E3DAC8] space-y-5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-[#A83810]">DKI JAKARTA · SIAGA LOGISTIK</span>
+              <span class="px-2.5 py-1 rounded-full bg-[#9CD14A]/25 text-[#2D4A08] text-xs font-bold flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-[#5B8E14]"></span> Data aktif
+              </span>
+            </div>
+
+            <div>
+              <span class="text-xs text-[#6E655A] font-medium">Kejadian bencana aktif ditangani</span>
+              <div class="flex items-center justify-between mt-1">
+                <div id="pubStatBencana" class="font-display text-5xl text-[#111111]">2</div>
+                <span class="px-3 py-1 rounded-full bg-[#E05A22]/15 text-[#A83810] text-xs font-bold">Prioritas Tinggi</span>
+              </div>
+            </div>
+
+            <!-- Progress Pemenuhan Stok Posko Aktif -->
+            <div class="space-y-1.5">
+              <div class="flex justify-between text-xs font-bold">
+                <span class="text-[#6E655A]">Pemenuhan stok posko aktif</span>
+                <span id="pubFulfillmentPct" class="text-[#111111]">41,0%</span>
+              </div>
+              <div class="w-full h-2.5 bg-[#E3DAC8] rounded-full overflow-hidden">
+                <div id="pubFulfillmentBar" class="h-full rounded-full transition-all duration-500" style="width: 41.0%; background: linear-gradient(90deg, #8EC641 0%, #C8DF52 100%);"></div>
+              </div>
+            </div>
+
+            <!-- Posko Siaga & Total Pengungsi -->
+            <div class="grid grid-cols-2 gap-4 pt-3 border-t border-[#E3DAC8]">
+              <div>
+                <span class="text-xs text-[#6E655A] font-medium">Posko siaga</span>
+                <div id="pubStatPosko" class="font-display text-2xl sm:text-3xl text-[#111111] mt-0.5">3 / 7</div>
+                <span class="text-[11px] text-[#6E655A]">Posko beroperasi</span>
+              </div>
+              <div class="border-l border-[#E3DAC8] pl-4">
+                <span class="text-xs text-[#6E655A] font-medium">Total pengungsi</span>
+                <div id="pubStatPengungsi" class="font-display text-2xl sm:text-3xl text-[#111111] mt-0.5">1.140</div>
+                <span class="text-[11px] text-[#6E655A]">Jiwa terdata di posko</span>
+              </div>
+            </div>
+
+            <!-- Kekurangan Logistik Tercatat + Round Arrow CTA -->
+            <div class="pt-3 border-t border-[#E3DAC8] flex items-center justify-between gap-3">
+              <div>
+                <span class="text-xs text-[#6E655A] font-medium">Kekurangan logistik tercatat</span>
+                <div id="pubStatDefisit" class="font-display text-3xl text-[#E05A22] mt-0.5">3.450</div>
+              </div>
+              <button type="button" onclick="switchPublicView('donasi')" title="Lihat Daftar Kebutuhan Donasi" class="w-11 h-11 rounded-full bg-[#111111] hover:bg-stone-800 text-white flex items-center justify-center text-base font-bold shadow-md transition shrink-0">
+                ↗
+              </button>
+            </div>
+
+            <div class="pt-2 border-t border-[#E3DAC8] flex items-center justify-between text-[11px] text-[#6E655A]">
+              <span>Akses terbuka tanpa login</span>
+              <span>DKI Jakarta · WGS84</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SUB-TAB SWITCHER FOR PUBLIC PORTAL -->
+    <div class="bg-[#FFFDF9] border-b border-[#E3DAC8]">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 flex gap-6 overflow-x-auto">
+        <button type="button" onclick="switchPublicView('bencana')" id="subtab-bencana" class="py-3.5 border-b-2 border-[#E05A22] text-[#111111] font-bold text-sm whitespace-nowrap flex items-center gap-2">
+          <span>1. Peta Kejadian & Posko Terdekat</span>
+          <span class="text-[11px] px-2 py-0.5 rounded-full bg-[#E05A22]/15 text-[#A83810]">Masyarakat</span>
+        </button>
+        <button type="button" onclick="switchPublicView('donasi')" id="subtab-donasi" class="py-3.5 border-b-2 border-transparent text-[#6E655A] hover:text-[#111111] font-semibold text-sm whitespace-nowrap flex items-center gap-2">
+          <span>2. Kebutuhan Logistik Posko</span>
+          <span class="text-[11px] px-2 py-0.5 rounded-full bg-[#9CD14A]/25 text-[#2D4A08]">Donatur</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- SUB-VIEW A: INFORMASI BENCANA & PETA POSKO TERDEKAT (FR-JKT11 & 12) -->
+    <!-- =================================================================== -->
+    <main id="public-bencana-section" class="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+
+      <!-- FILTER & HAVERSINE LOCATION BAR -->
+      <div class="bg-[#FFFDF9] rounded-2xl border border-[#E3DAC8] p-4 sm:p-5 shadow-sm">
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+          <div class="md:col-span-3">
+            <label class="block text-xs font-bold text-[#6E655A] uppercase tracking-wider mb-1.5">Wilayah Administrasi</label>
+            <select id="filterPubWilayah" onchange="renderPublicBencanaAndMap()" class="w-full rounded-xl border border-[#E3DAC8] bg-[#F7F1E3] px-3.5 py-2.5 text-sm font-medium text-[#111111] focus:border-[#E05A22] focus:bg-white focus:outline-none">
+              <option value="ALL">Seluruh DKI Jakarta</option>
+              <option value="Jakarta Pusat">Jakarta Pusat</option>
+              <option value="Jakarta Utara">Jakarta Utara</option>
+              <option value="Jakarta Barat">Jakarta Barat</option>
+              <option value="Jakarta Selatan">Jakarta Selatan</option>
+              <option value="Jakarta Timur">Jakarta Timur</option>
+              <option value="Kepulauan Seribu">Kepulauan Seribu</option>
+            </select>
+          </div>
+          <div class="md:col-span-3">
+            <label class="block text-xs font-bold text-[#6E655A] uppercase tracking-wider mb-1.5">Status Kejadian</label>
+            <select id="filterPubStatusBencana" onchange="renderPublicBencanaAndMap()" class="w-full rounded-xl border border-[#E3DAC8] bg-[#F7F1E3] px-3.5 py-2.5 text-sm font-medium text-[#111111] focus:border-[#E05A22] focus:bg-white focus:outline-none">
+              <option value="ALL">Semua Status</option>
+              <option value="Aktif" selected>Kejadian Aktif</option>
+              <option value="Selesai">Selesai Ditangani</option>
+            </select>
+          </div>
+          <div class="md:col-span-6">
+            <label class="block text-xs font-bold text-[#6E655A] uppercase tracking-wider mb-1.5">Hitung Jarak Posko Terdekat (Haversine km)</label>
+            <div class="flex flex-wrap sm:flex-nowrap gap-2">
+              <button type="button" onclick="detectUserGPS()" class="px-4 py-2.5 rounded-xl bg-[#111111] hover:bg-stone-800 text-white text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5 shrink-0">
+                <svg class="w-4 h-4 text-[#E05A22]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                Gunakan GPS Saya
+              </button>
+              <select id="manualLocationSelect" onchange="setManualLocation(this.value)" class="w-full rounded-xl border border-[#E3DAC8] bg-[#F7F1E3] px-3 py-2.5 text-xs sm:text-sm font-medium text-[#111111] focus:border-[#E05A22] focus:outline-none">
+                <option value="monas">Titik Acuan: Monas, Gambir (Jakarta Pusat)</option>
+                <option value="pluit">Titik Acuan: Pluit / Muara Baru (Jakarta Utara)</option>
+                <option value="jatinegara">Titik Acuan: Stasiun Jatinegara (Jakarta Timur)</option>
+                <option value="cengkareng">Titik Acuan: Cengkareng (Jakarta Barat)</option>
+                <option value="pasarminggu">Titik Acuan: Pasar Minggu (Jakarta Selatan)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="mt-3 pt-3 border-t border-[#E3DAC8] flex flex-wrap items-center justify-between gap-2 text-xs text-[#6E655A]">
+          <span>📍 Titik acuan jarak: <strong id="currentLocLabel" class="text-[#111111]">Monas, Gambir, Jakarta Pusat (-6.1754, 106.8272)</strong></span>
+          <span>Koordinat GPS diproses lokal di perangkat Anda & tidak disimpan ke server.</span>
+        </div>
+      </div>
+
+      <!-- MAIN SPLIT: INTERACTIVE MAP + NEAREST POSKO LIST -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- LEFT 7 COLS: LEAFLET MAP -->
+        <div class="lg:col-span-7 bg-[#FFFDF9] rounded-2xl border border-[#E3DAC8] shadow-sm overflow-hidden flex flex-col">
+          <div class="p-4 border-b border-[#E3DAC8] flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="font-display text-lg text-[#111111]">Peta Sebaran Posko Pengungsian DKI Jakarta</h2>
+              <p class="text-xs text-[#6E655A]">Klik penanda posko untuk melihat kapasitas pengungsi dan ketersediaan stok</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 text-xs font-medium">
+              <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-[#E05A22] inline-block"></span> Posko Aktif</span>
+              <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-stone-500 inline-block"></span> Nonaktif</span>
+              <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-[#111111] inline-block"></span> Lokasi Anda</span>
+              <button type="button" onclick="refreshMapView()" class="px-2.5 py-1 rounded-lg bg-[#F7F1E3] hover:bg-[#E3DAC8] text-[#111111] text-[11px] font-bold transition">
+                Pusatkan Peta
+              </button>
+            </div>
+          </div>
+          <div class="relative w-full h-[380px] sm:h-[450px]">
+            <div id="jakartaMap" class="w-full h-full"></div>
+            <div class="pointer-events-none absolute bottom-2 left-2 z-[500] bg-[#FFFDF9]/95 px-2.5 py-1 rounded-lg border border-[#E3DAC8] text-[10px] font-bold text-[#6E655A] shadow-sm">
+              DKI Jakarta · Koordinat WGS84
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT 5 COLS: SORTED NEAREST POSKO CARDS -->
+        <div class="lg:col-span-5 flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <h2 class="font-display text-lg text-[#111111]">Posko Terdekat & Stok Tersedia</h2>
+            <span id="poskoCountBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-[#FFFDF9] border border-[#E3DAC8] text-[#111111]">7 Posko</span>
+          </div>
+          <div id="nearestPoskoList" class="space-y-3 max-h-[465px] overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+
+      <!-- DISASTER LIST SECTION (FR-JKT11) -->
+      <div class="space-y-3 pt-2">
+        <div>
+          <h2 class="font-display text-xl text-[#111111]">Informasi Kejadian Bencana Terkini</h2>
+          <p class="text-xs text-[#6E655A]">Data kejadian bencana yang ditangani oleh BPBD Provinsi DKI Jakarta</p>
+        </div>
+        <div id="publicBencanaGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+    </main>
+
+    <!-- =================================================================== -->
+    <!-- SUB-VIEW B: KEBUTUHAN DONASI MENDESAK (FR-JKT10 - UNTUK DONATUR)    -->
+    <!-- =================================================================== -->
+    <main id="public-donasi-section" class="hidden max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+
+      <div class="bg-[#FFFDF9] rounded-2xl border border-[#E3DAC8] p-5 shadow-sm space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#E3DAC8] pb-4">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-[#2D4A08] bg-[#9CD14A]/25 px-2.5 py-1 rounded-md">Panduan Penyaluran Donatur · FR-JKT10</span>
+            <h2 class="font-display text-2xl text-[#111111] mt-1.5">Kebutuhan Logistik Posko Aktif di DKI Jakarta</h2>
+            <p class="text-xs sm:text-sm text-[#6E655A] mt-0.5">Diurutkan otomatis berdasarkan <strong>Tingkat Urgensi Tertinggi</strong> dan <strong>Jumlah Kekurangan Terbesar</strong>.</p>
+          </div>
+          <div>
+            <button type="button" onclick="toggleDonaturPledgeBox()" class="px-5 py-2.5 rounded-full bg-[#111111] hover:bg-stone-800 text-white text-xs sm:text-sm font-bold shadow-sm transition">
+              + Catat Komitmen Donasi
+            </button>
+          </div>
+        </div>
+
+        <!-- FORM KOMITMEN DONASI -->
+        <div id="donaturPledgeBox" class="hidden p-4 rounded-2xl bg-[#F7F1E3] border border-[#E3DAC8] space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="font-bold text-sm text-[#111111]">Formulir Komitmen Penyerahan Bantuan Donatur</h3>
+              <p class="text-[11px] text-[#6E655A]">Identitas donatur perorangan akan disamarkan (<em>masking</em>) pada tampilan publik sesuai perlindungan data pribadi.</p>
+            </div>
+            <button type="button" onclick="toggleDonaturPledgeBox()" class="text-xs text-[#6E655A] hover:text-[#111111] font-bold">Tutup ✕</button>
+          </div>
+          <form onsubmit="submitDonaturPledgeForm(event)" class="space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+              <div class="sm:col-span-4">
+                <label class="block text-xs font-bold text-[#111111] mb-1">Nama Donatur / Instansi</label>
+                <input type="text" id="donaturNama" required placeholder="Contoh: Budi Santoso / Komunitas JKT" class="w-full rounded-xl border border-[#E3DAC8] bg-white px-3 py-2 text-sm">
+              </div>
+              <div class="sm:col-span-3">
+                <label class="block text-xs font-bold text-[#111111] mb-1">Jenis Logistik</label>
+                <select id="donaturJenisId" required class="w-full rounded-xl border border-[#E3DAC8] bg-white px-3 py-2 text-sm"></select>
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-bold text-[#111111] mb-1">Jumlah Unit</label>
+                <input type="number" id="donaturJumlah" min="1" required placeholder="100" class="w-full rounded-xl border border-[#E3DAC8] bg-white px-3 py-2 text-sm">
+              </div>
+              <div class="sm:col-span-3">
+                <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-[#E05A22] hover:bg-[#C24614] text-white font-bold text-xs sm:text-sm transition">
+                  Catat ke Gudang BPBD
+                </button>
+              </div>
+            </div>
+            <label class="flex items-start gap-2 text-xs text-[#6E655A] cursor-pointer select-none">
+              <input type="checkbox" id="donaturPdpConsent" required class="mt-0.5 rounded border-[#E3DAC8]">
+              <span>Saya menyetujui pencatatan nama dan rincian bantuan ini untuk keperluan tata kelola transparansi distribusi logistik BPBD Provinsi DKI Jakarta.</span>
+            </label>
+          </form>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-[#6E655A] mb-1">Wilayah Posko</label>
+            <select id="filterDonasiWilayah" onchange="renderPublicDonasi()" class="w-full rounded-xl border border-[#E3DAC8] bg-[#F7F1E3] px-3.5 py-2.5 text-sm font-medium">
+              <option value="ALL">Semua Wilayah</option>
+              <option value="Jakarta Utara">Jakarta Utara</option>
+              <option value="Jakarta Timur">Jakarta Timur</option>
+              <option value="Jakarta Pusat">Jakarta Pusat</option>
+              <option value="Jakarta Barat">Jakarta Barat</option>
+              <option value="Jakarta Selatan">Jakarta Selatan</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-[#6E655A] mb-1">Jenis Bantuan</label>
+            <select id="filterDonasiJenis" onchange="renderPublicDonasi()" class="w-full rounded-xl border border-[#E3DAC8] bg-[#F7F1E3] px-3.5 py-2.5 text-sm font-medium">
+              <option value="ALL">Semua Jenis</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-[#6E655A] mb-1">Tingkat Urgensi</label>
+            <select id="filterDonasiUrgensi" onchange="renderPublicDonasi()" class="w-full rounded-xl border border-[#E3DAC8] bg-[#F7F1E3] px-3.5 py-2.5 text-sm font-medium">
+              <option value="ALL">Semua Tingkat</option>
+              <option value="TINGGI">Urgensi TINGGI</option>
+              <option value="SEDANG">Urgensi SEDANG</option>
+              <option value="RENDAH">Urgensi RENDAH</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div id="donasiNeedsContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </main>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 2: DASHBOARD PETUGAS BPBD (UI-02, FR-JKT01 s.d. FR-JKT05)        -->
+  <!-- ===================================================================== -->
+  <div id="view-bpbd" class="hidden flex-1 bg-[#F7F1E3]">
+    <div class="bg-[#111111] text-white border-b border-stone-800">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-md text-xs font-bold bg-[#E05A22] text-white">OTORITAS BPBD DKI</span>
+            <span id="bpbdActiveOfficerLabel" class="text-xs text-stone-300 font-medium">Terautentikasi</span>
+          </div>
+          <h1 class="font-display text-2xl sm:text-3xl mt-1">Ruang Kendali Operasional BPBD</h1>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="switchActorView('masyarakat')" class="px-3.5 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 text-xs font-semibold text-stone-200 border border-stone-700 transition">
+            🗺️ Portal Publik
+          </button>
+          <button type="button" onclick="switchActorView('donatur')" class="px-3.5 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 text-xs font-semibold text-stone-200 border border-stone-700 transition">
+            🤝 Kebutuhan Donasi
+          </button>
+        </div>
+      </div>
+
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 flex gap-1 overflow-x-auto">
+        <button type="button" onclick="switchBpbdTab('laporan')" id="bpbd-tab-laporan" class="bpbd-tab px-4 py-3 text-sm font-bold border-b-2 border-[#E05A22] text-white whitespace-nowrap">
+          📊 Ringkasan & Grafik
+        </button>
+        <button type="button" onclick="switchBpbdTab('distribusi')" id="bpbd-tab-distribusi" class="bpbd-tab px-4 py-3 text-sm font-semibold border-b-2 border-transparent text-stone-400 hover:text-white whitespace-nowrap">
+          🚚 Kelola Distribusi
+        </button>
+        <button type="button" onclick="switchBpbdTab('bantuan')" id="bpbd-tab-bantuan" class="bpbd-tab px-4 py-3 text-sm font-semibold border-b-2 border-transparent text-stone-400 hover:text-white whitespace-nowrap">
+          📦 Bantuan Masuk & Stok
+        </button>
+        <button type="button" onclick="switchBpbdTab('bencana')" id="bpbd-tab-bencana" class="bpbd-tab px-4 py-3 text-sm font-semibold border-b-2 border-transparent text-stone-400 hover:text-white whitespace-nowrap">
+          ⚠️ Kejadian Bencana
+        </button>
+        <button type="button" onclick="switchBpbdTab('audit')" id="bpbd-tab-audit" class="bpbd-tab px-4 py-3 text-sm font-semibold border-b-2 border-transparent text-stone-400 hover:text-white whitespace-nowrap">
+          🛡️ Log Audit Sistem
+        </button>
+      </div>
+    </div>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <!-- KPI ROW -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+        <div class="bg-[#FFFDF9] rounded-2xl border border-[#E3DAC8] p-4 shadow-sm">
+          <span class="text-xs font-semibold text-[#6E655A]">Bantuan Diterima</span>
+          <div id="kpiTotalMasuk" class="font-display text-2xl sm:text-3xl text-[#111111] mt-1">10.400</div>
+          <span id="kpiCountMasuk" class="text-[11px] text-[#8A3310] font-medium">24 transaksi tercatat</span>
+        </div>
+        <div class="bg-[#FFFDF9] rounded-2xl border border-[#E3DAC8] p-4 shadow-sm">
+          <span class="text-xs font-semibold text-[#6E655A]">Bantuan Disalurkan</span>
+          <div id="kpiTotalKeluar" class="font-display text-2xl sm:text-3xl text-[#111111] mt-1">8.000</div>
+          <span id="kpiCountDist" class="text-[11px] text-amber-700 font-medium">36 distribusi</span>
+        </div>
+        <div class="bg-[#FFFDF9] rounded-2xl border border-[#E3DAC8] p-4 shadow-sm">
+          <span class="text-xs font-semibold text-[#6E655A]">Stok Gudang Utama</span>
+          <div id="kpiStokGudang" class="font-display text-2xl sm:text-3xl text-emerald-700 mt-1">2.400</div>
+          <span class="text-[11px] text-[#6E655A]">Siap didistribusikan</span>
+        </div>
+        <div class="bg-[#FFFDF9] rounded-2xl border border-[#E3DAC8] p-4 shadow-sm">
+          <span class="text-xs font-semibold text-[#6E655A]">Dikirim / Rencana</span>
+          <div id="kpiStatusDist" class="font-display text-2xl sm:text-3xl text-[#E05A22] mt-1">2 / 2</div>
+          <span class="text-[11px] text-[#6E655A]">Dalam proses posko</span>
+        </div>
+        <div class="bg-[#FFFDF9] rounded-2xl border border-[#E3DAC8] p-4 shadow-sm col-span-2 sm:col-span-1">
+          <span class="text-xs font-semibold text-[#6E655A]">Kejadian Aktif</span>
+          <div id="kpiBencanaAktif" class="font-display text-2xl sm:text-3xl text-rose-700 mt-1">2</div>
+          <span id="kpiBencanaCodes" class="text-[11px] text-[#6E655A]">BNC03, BNC05</span>
+        </div>
+      </div>
+
+      <!-- BPBD TAB 1: LAPORAN & GRAFIK -->
+      <div id="bpbd-panel-laporan" class="space-y-6">
+        <div class="bg-[#FFFDF9] rounded-2xl border border-[#E3DAC8] p-4 flex flex-wrap items-end justify-between gap-4 shadow-sm">
+          <div class="flex flex-wrap items-end gap-3">
+            <div>
+              <label class="block text-xs font-bold text-[#6E655A] mb-1">Tanggal Awal</label>
+              <input type="date" id="reportDateStart" value="2026-08-01" onchange="renderBpbdChartsAndTable()" class="rounded-xl border border-[#E3DAC8] bg-[#F7F1E3] px-3 py-2 text-xs sm:text-sm">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-[#6E655A] mb-1">Tanggal Akhir</label>
+              <input type="date" id="reportDateEnd" value="2026-10-31" onchange="renderBpbdChartsAndTable()" class="rounded-xl border border-[#E3DAC8] bg-[#F7F1E3] px-3 py-2 text-xs sm:text-sm">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-[#6E655A] mb-1">Filter Posko</label>
+              <select id="reportPoskoFilter" onchange="renderBpbdChartsAndTable()" class="rounded-xl border border-[#E3DAC8] bg-[#F7F1E3] px-3 py-2 text-xs sm:text-sm font-medium">
+                <option value="ALL">Semua Posko DKI Jakarta</option>
+              </select>
+            </div>
+          </div>
+          <div class="text-xs text-[#6E655A]">Rekapitulasi & Pemeriksaan Konsistensi Stok Gudang</div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div class="bg-[#FFFDF9] rounded-2xl border border-[#E3DAC8] p-4 shadow-sm">
+            <h3 class="font-bold text-sm text-[#111111]">Bantuan Masuk vs Keluar vs Stok</h3>
+            <p class="text-xs text-[#6E655A] mb-3">Per jenis logistik</p>
+            <div class="h-60 relative"><canvas id="chart1"></canvas></div>
+          </div>
+          <div class="bg-[#FFFDF9] rounded-2xl border border-[#E3DAC8] p-4 shadow-sm">
+            <h3 class="font-bold text-sm text-[#111111]">Tren Bulanan Logistik</h3>
+            <p class="text-xs text-[#6E655A] mb-3">Bantuan masuk & distribusi per bulan</p>
+            <div class="h-60 relative"><canvas id="chart2"></canvas></div>
+          </div>
+          <div class="bg-[#FFFDF9] rounded-2xl border border-[#E3DAC8] p-4 shadow-sm">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <h3 class="font-bold text-sm text-[#111111]">Kebutuhan vs Stok Posko</h3>
+              <select id="chart3PoskoSelect" onchange="renderBpbdChartsAndTable()" class="text-xs border border-[#E3DAC8] rounded-lg px-2 py-1 bg-[#F7F1E3]">
+                <option value="ALL">Semua Posko Aktif</option>
+              </select>
+            </div>
+            <p class="text-xs text-[#6E655A] mb-2">Dasar kebutuhan donasi</p>
+            <div class="h-56 relative"><canvas id="chart3"></canvas></div>
+          </div>
+          <div class="bg-[#FFFDF9] rounded-2xl border border-[#E3DAC8] p-4 shadow-sm">
+            <h3 class="font-bold text-sm text-[#111111]">Total Kekurangan per Posko</h3>
+            <p class="text-xs text-[#6E655A] mb-3">Posko aktif terdampak</p>
+            <div class="h-60 relative"><canvas id="chart4"></canvas></div>
+          </div>
+          <div class="bg-[#FFFDF9] rounded-2xl border border-[#E3DAC8] p-4 shadow-sm">
+            <h3 class="font-bold text-sm text-[#111111]">Distribusi Diterima per Bencana</h3>
+            <p class="text-xs text-[#6E655A] mb-3">Total unit diterima di lokasi</p>
+            <div class="h-60 relative"><canvas id="chart5"></canvas></div>
+          </div>
+          <div class="bg-[#FFFDF9] rounded-2xl border border-[#E3DAC8] p-4 shadow-sm">
+            <h3 class="font-bold text-sm text-[#111111]">Proporsi Status Distribusi</h3>
+            <p class="text-xs text-[#6E655A] mb-3">Diterima, Dikirim, & Direncanakan</p>
+            <div class="h-60 relative"><canvas id="chart6"></canvas></div>
+          </div>
+        </div>
+
+        <div class="bg-[#FFFDF9] rounded-2xl border border-[#E3DAC8] shadow-sm overflow-hidden">
+          <div class="p-4 border-b border-[#E3DAC8] flex items-center justify-between">
+            <div>
+              <h3 class="font-bold text-sm text-[#111111]">Tabel Rekapitulasi & Pemeriksaan Konsistensi Stok Gudang</h3>
+              <p class="text-xs text-[#6E655A]">Stok Gudang = Bantuan Diterima − Total Distribusi (Dikirim/Diterima)</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-[#9CD14A]/25 text-[#2D4A08]">✓ Konsisten</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-[#F7F1E3] text-[#6E655A] text-xs uppercase border-b border-[#E3DAC8]">
+                <tr>
+                  <th class="px-4 py-3">Kode</th>
+                  <th class="px-4 py-3">Jenis Logistik</th>
+                  <th class="px-4 py-3">Satuan</th>
+                  <th class="px-4 py-3 text-right">Total Masuk</th>
+                  <th class="px-4 py-3 text-right">Total Keluar</th>
+                  <th class="px-4 py-3 text-right">Stok Gudang</th>
+                  <th class="px-4 py-3 text-center">Status Stok</th>
+                </tr>
+              </thead>
+              <tbody id="rekapStokTableBody" class="divide-y divide-[#E3DAC8]"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- BPBD TAB 2: DISTRIBUSI & PRIORITAS -->
+      <div id="bpbd-panel-distribusi" class="hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-5 bg-[#FFFDF9] rounded-2xl border border-[#E3DAC8] p-5 shadow-sm space-y-4">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#F7F1E3] text-[#8A3310]">SKP-JKT03 · Transaksi Atomik</span>
+              <h3 class="font-display text-xl text-[#111111] mt-1">Catat Distribusi Bantuan ke Posko</h3>
+            </div>
+            <form onsubmit="submitDistribusiForm(event)" class="space-y-3.5">
+              <div>
+                <label class="block text-xs font-bold text-[#6E655A] mb-1">Posko Tujuan (Status Aktif)</label>
+                <select id="distPoskoId" required onchange="updateDistHint()" class="w-full rounded-xl border border-[#E3DAC8] px-3.5 py-2.5 text-sm bg-[#F7F1E3]"></select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-[#6E655A] mb-1">Jenis Logistik</label>
+                <select id="distJenisId" required onchange="updateDistHint()" class="w-full rounded-xl border border-[#E3DAC8] px-3.5 py-2.5 text-sm bg-[#F7F1E3]"></select>
+              </div>
+              <div class="p-3 rounded-xl bg-[#F7F1E3] border border-[#E3DAC8] text-xs space-y-1">
+                <div class="flex justify-between">
+                  <span class="text-[#6E655A]">Stok Gudang Tersedia:</span>
+                  <strong id="hintStokGudang" class="text-[#111111]">-</strong>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-[#6E655A]">Kekurangan Posko Terpilih:</span>
+                  <strong id="hintKekuranganPosko" class="text-[#E05A22]">-</strong>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-bold text-[#6E655A] mb-1">Jumlah Kirim</label>
+                  <input type="number" id="distJumlah" min="1" required placeholder="150" class="w-full rounded-xl border border-[#E3DAC8] px-3.5 py-2.5 text-sm bg-white">
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-[#6E655A] mb-1">Tanggal Kirim</label>
+                  <input type="date" id="distTanggal" value="2026-10-31" required class="w-full rounded-xl border border-[#E3DAC8] px-3.5 py-2.5 text-sm bg-white">
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-[#6E655A] mb-1">Catatan Pengiriman (Opsional)</label>
+                <input type="text" id="distCatatan" placeholder="Contoh: Armada truk BPBD kloter 1" class="w-full rounded-xl border border-[#E3DAC8] px-3.5 py-2.5 text-sm bg-white">
+              </div>
+              <button type="submit" class="w-full py-3 rounded-xl bg-[#111111] hover:bg-stone-800 text-white font-bold text-sm transition">
+                Simpan Penyaluran
+              </button>
+            </form>
+          </div>
+
+          <div class="lg:col-span-7 bg-[#FFFDF9] rounded-2xl border border-[#E3DAC8] p-5 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-start justify-between gap-3 border-b border-[#E3DAC8] pb-3">
+              <div>
+                <span class="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-100 text-amber-900">SKP-JKT05 · Rekomendasi Prioritas</span>
+                <h3 class="font-display text-xl text-[#111111] mt-1">Prioritas Penyaluran Bantuan</h3>
+                <p class="text-xs text-[#6E655A]">Formula: <code class="bg-[#F7F1E3] px-1.5 py-0.5 rounded text-[#111111] font-semibold">Skor = 0.4×U + 0.4×K + 0.2×P</code></p>
+              </div>
+              <select id="priorityJenisSelect" onchange="renderPriorityCalculation()" class="rounded-xl border border-[#E3DAC8] bg-[#F7F1E3] px-3 py-2 text-xs sm:text-sm font-bold text-[#111111]"></select>
+            </div>
+            <div id="priorityAlertBanner" class="p-3 rounded-xl text-xs font-medium"></div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs sm:text-sm">
+                <thead class="bg-[#F7F1E3] text-[#6E655A] text-xs uppercase border-b border-[#E3DAC8]">
+                  <tr>
+                    <th class="px-3 py-2.5">Rank</th>
+                    <th class="px-3 py-2.5">Posko Aktif</th>
+                    <th class="px-3 py-2.5 text-center">Urgensi</th>
+                    <th class="px-3 py-2.5 text-right">Kurang</th>
+                    <th class="px-3 py-2.5 text-right">Pengungsi</th>
+                    <th class="px-3 py-2.5 text-right">Skor</th>
+                    <th class="px-3 py-2.5 text-right">Saran Alokasi</th>
+                    <th class="px-3 py-2.5 text-center">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="priorityTableBody" class="divide-y divide-[#E3DAC8]"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-[#FFFDF9] rounded-2xl border border-[#E3DAC8] shadow-sm overflow-hidden">
+          <div class="p-4 border-b border-[#E3DAC8]">
+            <h3 class="font-bold text-base text-[#111111]">Riwayat Penyaluran Bantuan</h3>
+          </div>
+          <div class="overflow-x-auto max-h-96">
+            <table class="w-full text-left text-xs sm:text-sm">
+              <thead class="bg-[#F7F1E3] text-[#6E655A] text-xs uppercase border-b border-[#E3DAC8] sticky top-0">
+                <tr>
+                  <th class="px-4 py-3">ID</th>
+                  <th class="px-4 py-3">Tanggal</th>
+                  <th class="px-4 py-3">Posko Tujuan</th>
+                  <th class="px-4 py-3">Logistik</th>
+                  <th class="px-4 py-3 text-right">Dikirim</th>
+                  <th class="px-4 py-3 text-right">Diterima</th>
+                  <th class="px-4 py-3">Status</th>
+                  <th class="px-4 py-3">Catatan</th>
+                </tr>
+              </thead>
+              <tbody id="bpbdDistribusiTableBody" class="divide-y divide-[#E3DAC8]"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- BPBD TAB 3: BANTUAN MASUK -->
+      <div id="bpbd-panel-bantuan" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-4 bg-[#FFFDF9] rounded-2xl border border-[#E3DAC8] p-5 shadow-sm space-y-4 h-fit">
+          <div>
+            <span class="text-[11px] font-bold uppercase px-2 py-0.5 rounded bg-[#9CD14A]/25 text-[#2D4A08]">SKP-JKT02</span>
+            <h3 class="font-display text-xl text-[#111111] mt-1">Catat Bantuan Diterima</h3>
+          </div>
+          <form onsubmit="submitBantuanMasukForm(event)" class="space-y-3.5">
+            <div>
+              <label class="block text-xs font-bold text-[#6E655A] mb-1">Sumber Bantuan</label>
+              <input type="text" id="bmSumber" required placeholder="Contoh: PMI DKI Jakarta" class="w-full rounded-xl border border-[#E3DAC8] px-3.5 py-2.5 text-sm bg-white">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-[#6E655A] mb-1">Jenis Logistik</label>
+              <select id="bmJenisId" required class="w-full rounded-xl border border-[#E3DAC8] px-3.5 py-2.5 text-sm bg-[#F7F1E3]"></select>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-[#6E655A] mb-1">Jumlah Masuk</label>
+                <input type="number" id="bmJumlah" min="1" required placeholder="500" class="w-full rounded-xl border border-[#E3DAC8] px-3.5 py-2.5 text-sm bg-white">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-[#6E655A] mb-1">Tanggal</label>
+                <input type="date" id="bmTanggal" value="2026-10-31" required class="w-full rounded-xl border border-[#E3DAC8] px-3.5 py-2.5 text-sm bg-white">
+              </div>
+            </div>
+            <button type="submit" class="w-full py-3 rounded-xl bg-[#111111] hover:bg-stone-800 text-white font-bold text-sm transition">
+              Simpan Penerimaan Bantuan
+            </button>
+          </form>
+        </div>
+
+        <div class="lg:col-span-8 bg-[#FFFDF9] rounded-2xl border border-[#E3DAC8] shadow-sm overflow-hidden">
+          <div class="p-4 border-b border-[#E3DAC8] flex items-center justify-between">
+            <h3 class="font-bold text-base text-[#111111]">Riwayat Bantuan Diterima</h3>
+            <span id="bmTotalBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-[#F7F1E3] text-[#111111]">24 Catatan</span>
+          </div>
+          <div class="overflow-x-auto max-h-[500px]">
+            <table class="w-full text-left text-xs sm:text-sm">
+              <thead class="bg-[#F7F1E3] text-[#6E655A] text-xs uppercase border-b border-[#E3DAC8] sticky top-0">
+                <tr>
+                  <th class="px-4 py-3">Kode</th>
+                  <th class="px-4 py-3">Tanggal</th>
+                  <th class="px-4 py-3">Sumber Bantuan</th>
+                  <th class="px-4 py-3">Jenis Logistik</th>
+                  <th class="px-4 py-3 text-right">Jumlah</th>
+                  <th class="px-4 py-3">Pencatat</th>
+                </tr>
+              </thead>
+              <tbody id="bpbdBantuanMasukBody" class="divide-y divide-[#E3DAC8]"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- BPBD TAB 4: DATA BENCANA -->
+      <div id="bpbd-panel-bencana" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-4 bg-[#FFFDF9] rounded-2xl border border-[#E3DAC8] p-5 shadow-sm space-y-4 h-fit">
+          <div>
+            <span class="text-[11px] font-bold uppercase px-2 py-0.5 rounded bg-rose-100 text-rose-800">SKP-JKT01</span>
+            <h3 class="font-display text-xl text-[#111111] mt-1">Catat Kejadian Bencana</h3>
+          </div>
+          <form onsubmit="submitBencanaForm(event)" class="space-y-3.5">
+            <div>
+              <label class="block text-xs font-bold text-[#6E655A] mb-1">Jenis Bencana</label>
+              <select id="bncJenis" required class="w-full rounded-xl border border-[#E3DAC8] px-3.5 py-2.5 text-sm bg-[#F7F1E3]">
+                <option value="Banjir Luapan Kali">Banjir Luapan Kali</option>
+                <option value="Banjir Rob">Banjir Rob</option>
+                <option value="Kebakaran Permukiman">Kebakaran Permukiman</option>
+                <option value="Angin Kencang">Angin Kencang</option>
+                <option value="Tanah Longsor">Tanah Longsor</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-[#6E655A] mb-1">Wilayah Administrasi</label>
+              <select id="bncWilayah" required class="w-full rounded-xl border border-[#E3DAC8] px-3.5 py-2.5 text-sm bg-[#F7F1E3]">
+                <option value="Jakarta Timur">Jakarta Timur</option>
+                <option value="Jakarta Utara">Jakarta Utara</option>
+                <option value="Jakarta Barat">Jakarta Barat</option>
+                <option value="Jakarta Selatan">Jakarta Selatan</option>
+                <option value="Jakarta Pusat">Jakarta Pusat</option>
+                <option value="Kepulauan Seribu">Kepulauan Seribu</option>
+              </select>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-[#6E655A] mb-1">Tanggal</label>
+                <input type="date" id="bncTanggal" value="2026-10-31" required class="w-full rounded-xl border border-[#E3DAC8] px-3 py-2 text-sm bg-white">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-[#6E655A] mb-1">Keparahan</label>
+                <select id="bncKeparahan" required class="w-full rounded-xl border border-[#E3DAC8] px-3 py-2 text-sm bg-[#F7F1E3]">
+                  <option value="BERAT">BERAT</option>
+                  <option value="SEDANG" selected>SEDANG</option>
+                  <option value="RINGAN">RINGAN</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-[#6E655A] mb-1">Keterangan Lokasi</label>
+              <textarea id="bncKeterangan" rows="2" required placeholder="Contoh: Genangan setinggi 80cm di RW 04..." class="w-full rounded-xl border border-[#E3DAC8] px-3.5 py-2 text-sm bg-white"></textarea>
+            </div>
+            <button type="submit" class="w-full py-3 rounded-xl bg-[#E05A22] hover:bg-[#C24614] text-white font-bold text-sm transition">
+              Simpan Kejadian
+            </button>
+          </form>
+        </div>
+
+        <div class="lg:col-span-8 bg-[#FFFDF9] rounded-2xl border border-[#E3DAC8] shadow-sm overflow-hidden">
+          <div class="p-4 border-b border-[#E3DAC8]">
+            <h3 class="font-bold text-base text-[#111111]">Daftar Kejadian Bencana di DKI Jakarta</h3>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs sm:text-sm">
+              <thead class="bg-[#F7F1E3] text-[#6E655A] text-xs uppercase border-b border-[#E3DAC8]">
+                <tr>
+                  <th class="px-4 py-3">Kode</th>
+                  <th class="px-4 py-3">Jenis Bencana</th>
+                  <th class="px-4 py-3">Wilayah</th>
+                  <th class="px-4 py-3">Tanggal</th>
+                  <th class="px-4 py-3">Keparahan</th>
+                  <th class="px-4 py-3">Status</th>
+                  <th class="px-4 py-3 text-center">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="bpbdBencanaTableBody" class="divide-y divide-[#E3DAC8]"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- BPBD TAB 5: LOG AUDIT -->
+      <div id="bpbd-panel-audit" class="hidden bg-[#FFFDF9] rounded-2xl border border-[#E3DAC8] shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-[#E3DAC8] flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="font-bold text-base text-[#111111]">Riwayat Perubahan Data (Log Audit)</h3>
+            <p class="text-xs text-[#6E655A]">Mencatat seluruh perubahan transaksi operasional beserta waktu dan pengguna.</p>
+          </div>
+          <span id="auditCountBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-[#F7F1E3] text-[#111111]">6 Entri</span>
+        </div>
+        <div class="overflow-x-auto max-h-[500px]">
+          <table class="w-full text-left text-xs sm:text-sm">
+            <thead class="bg-[#F7F1E3] text-[#6E655A] text-xs uppercase border-b border-[#E3DAC8] sticky top-0">
+              <tr>
+                <th class="px-4 py-3">ID Log</th>
+                <th class="px-4 py-3">Waktu (WIB)</th>
+                <th class="px-4 py-3">Pengguna</th>
+                <th class="px-4 py-3">Data Terkait</th>
+                <th class="px-4 py-3">Nilai Sebelum</th>
+                <th class="px-4 py-3">Nilai Sesudah</th>
+              </tr>
+            </thead>
+            <tbody id="auditTableBody" class="divide-y divide-[#E3DAC8] font-mono text-xs"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 3: DASHBOARD PETUGAS POSKO (UI-03, FR-JKT06 s.d. FR-JKT09)       -->
+  <!-- ===================================================================== -->
+  <div id="view-posko" class="hidden flex-1 bg-[#F7F1E3]">
+    <div class="bg-[#111111] text-white border-b border-stone-800">
+      <div class="max-w-5xl mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-md text-xs font-bold bg-[#9CD14A] text-[#111111]">PETUGAS POSKO LAPANGAN</span>
+            <span id="poskoHeaderCode" class="text-xs text-stone-400 font-mono">PSK07</span>
+          </div>
+          <h1 id="poskoHeaderName" class="font-display text-2xl sm:text-3xl mt-1">Posko Jatinegara</h1>
+          <p id="poskoHeaderAddress" class="text-xs text-stone-300 mt-0.5">Jl. Jatinegara Timur No. 21 · Jakarta Timur</p>
+        </div>
+        <div class="bg-stone-900 border border-stone-700 rounded-xl px-3.5 py-2 text-xs">
+          <span class="block text-[10px] uppercase tracking-wider text-[#F5B08B] font-bold">Wilayah Penugasan:</span>
+          <span id="poskoBoundOfficerInfo" class="font-semibold text-white">Terkunci pada posko petugas</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <!-- KONFIRMASI PENERIMAAN BANTUAN -->
+      <div class="bg-[#FFFDF9] rounded-2xl border border-[#E3DAC8] p-5 shadow-sm space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <span class="text-[11px] font-bold uppercase px-2 py-0.5 rounded bg-amber-100 text-amber-900">FR-JKT09 · Konfirmasi Bantuan</span>
+            <h2 class="font-display text-xl text-[#111111] mt-1">Pengiriman yang Perlu Dikonfirmasi</h2>
+          </div>
+          <span id="poskoIncomingCount" class="px-2.5 py-1 rounded-full text-xs font-bold bg-[#E05A22]/15 text-[#A83810]">0 Pengiriman</span>
+        </div>
+        <div id="poskoIncomingList" class="space-y-3"></div>
+      </div>
+
+      <!-- DATA POSKO & KEBUTUHAN -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="bg-[#FFFDF9] rounded-2xl border border-[#E3DAC8] p-5 shadow-sm space-y-4">
+          <div>
+            <span class="text-[11px] font-bold uppercase px-2 py-0.5 rounded bg-[#F7F1E3] text-[#8A3310]">FR-JKT06 · Kapasitas Posko</span>
+            <h2 class="font-display text-xl text-[#111111] mt-1">Perbarui Kondisi Posko</h2>
+          </div>
+          <div id="poskoOvercapacityWarning" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-800">
+            ⚠️ Peringatan: Jumlah pengungsi melebihi kapasitas maksimal posko!
+          </div>
+          <form onsubmit="submitUpdatePoskoForm(event)" class="space-y-3">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-[#6E655A] mb-1">Kapasitas (Jiwa)</label>
+                <input type="number" id="editPoskoKapasitas" min="1" required class="w-full rounded-xl border border-[#E3DAC8] px-3 py-2 text-sm bg-white">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-[#6E655A] mb-1">Pengungsi Saat Ini</label>
+                <input type="number" id="editPoskoPengungsi" min="0" required class="w-full rounded-xl border border-[#E3DAC8] px-3 py-2 text-sm bg-white">
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-[#6E655A] mb-1">Status Posko</label>
+                <select id="editPoskoStatus" class="w-full rounded-xl border border-[#E3DAC8] px-3 py-2 text-sm bg-[#F7F1E3]">
+                  <option value="Aktif">Aktif</option>
+                  <option value="Nonaktif">Nonaktif</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-[#6E655A] mb-1">Kontak Posko</label>
+                <input type="text" id="editPoskoKontak" class="w-full rounded-xl border border-[#E3DAC8] px-3 py-2 text-sm bg-white">
+              </div>
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-[#111111] hover:bg-stone-800 text-white font-bold text-sm transition">
+              Simpan Kondisi Posko
+            </button>
+          </form>
+        </div>
+
+        <div class="bg-[#FFFDF9] rounded-2xl border border-[#E3DAC8] p-5 shadow-sm space-y-4">
+          <div>
+            <span class="text-[11px] font-bold uppercase px-2 py-0.5 rounded bg-[#9CD14A]/25 text-[#2D4A08]">FR-JKT07 · Permintaan Logistik</span>
+            <h2 class="font-display text-xl text-[#111111] mt-1">Catat Kebutuhan Logistik Posko</h2>
+          </div>
+          <form onsubmit="submitKebutuhanPoskoForm(event)" class="space-y-3">
+            <div>
+              <label class="block text-xs font-bold text-[#6E655A] mb-1">Jenis Logistik</label>
+              <select id="poskoKebJenisId" required class="w-full rounded-xl border border-[#E3DAC8] px-3 py-2 text-sm bg-[#F7F1E3]"></select>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-[#6E655A] mb-1">Target Kebutuhan</label>
+                <input type="number" id="poskoKebJumlah" min="1" required placeholder="500" class="w-full rounded-xl border border-[#E3DAC8] px-3 py-2 text-sm bg-white">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-[#6E655A] mb-1">Tingkat Urgensi</label>
+                <select id="poskoKebUrgensi" class="w-full rounded-xl border border-[#E3DAC8] px-3 py-2 text-sm bg-[#F7F1E3]">
+                  <option value="TINGGI">TINGGI</option>
+                  <option value="SEDANG">SEDANG</option>
+                  <option value="RENDAH">RENDAH</option>
+                </select>
+              </div>
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-[#E05A22] hover:bg-[#C24614] text-white font-bold text-sm transition">
+              Simpan & Publikasikan Kebutuhan
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <!-- STOK FISIK POSKO -->
+      <div class="bg-[#FFFDF9] rounded-2xl border border-[#E3DAC8] shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-[#E3DAC8]">
+          <span class="text-[11px] font-bold uppercase px-2 py-0.5 rounded bg-[#F7F1E3] text-[#6E655A]">FR-JKT08 · Stok Lapangan</span>
+          <h2 class="font-display text-xl text-[#111111] mt-1">Stok Logistik Fisik & Kekurangan Posko</h2>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs sm:text-sm">
+            <thead class="bg-[#F7F1E3] text-[#6E655A] text-xs uppercase border-b border-[#E3DAC8]">
+              <tr>
+                <th class="px-4 py-3">Jenis Logistik</th>
+                <th class="px-4 py-3 text-right">Kebutuhan</th>
+                <th class="px-4 py-3 text-right">Stok Fisik</th>
+                <th class="px-4 py-3 text-right">Kekurangan</th>
+                <th class="px-4 py-3">Urgensi</th>
+                <th class="px-4 py-3 text-center">Perbarui Stok Fisik</th>
+              </tr>
+            </thead>
+            <tbody id="poskoStokTableBody" class="divide-y divide-[#E3DAC8]"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LOGIN MODAL -->
+  <div id="loginModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#FFFDF9] rounded-2xl border border-[#E3DAC8] max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-[#E3DAC8] pb-3">
+        <div>
+          <h3 class="font-display text-xl text-[#111111]">Login Petugas SILOG-JKT</h3>
+          <p class="text-xs text-[#6E655A]">Autentikasi Petugas BPBD & Petugas Posko</p>
+        </div>
+        <button type="button" onclick="closeLoginModal()" class="text-[#6E655A] hover:text-[#111111] text-lg font-bold">✕</button>
+      </div>
+
+      <div id="loginErrorBox" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700">
+        Nama pengguna atau kata sandi tidak valid. Silakan periksa kembali kredensial Anda.
+      </div>
+
+      <form onsubmit="handleLoginSubmit(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-[#6E655A] mb-1">Nama Pengguna</label>
+          <input type="text" id="loginUsername" required placeholder="Contoh: bpbd_andi" class="w-full rounded-xl border border-[#E3DAC8] bg-white px-3.5 py-2.5 text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-[#6E655A] mb-1">Kata Sandi</label>
+          <input type="password" id="loginPassword" required placeholder="••••••••••••" class="w-full rounded-xl border border-[#E3DAC8] bg-white px-3.5 py-2.5 text-sm">
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-[#111111] hover:bg-stone-800 text-white font-bold text-sm transition">
+          Masuk ke Sistem
+        </button>
+      </form>
+
+      <div class="pt-3 border-t border-[#E3DAC8] space-y-2">
+        <p class="text-[11px] font-bold text-[#6E655A] uppercase">Akun Demo Sesuai Hak Akses:</p>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="fillDemoAccount('bpbd_andi', 'sandi_bpbd_andi')" class="px-2.5 py-1.5 rounded-lg bg-[#F7F1E3] hover:bg-[#E3DAC8] text-[#111111] text-xs font-semibold text-left">
+            BPBD: bpbd_andi
+          </button>
+          <button type="button" onclick="fillDemoAccount('bpbd_sinta', 'sandi_bpbd_sinta')" class="px-2.5 py-1.5 rounded-lg bg-[#F7F1E3] hover:bg-[#E3DAC8] text-[#111111] text-xs font-semibold text-left">
+            BPBD: bpbd_sinta
+          </button>
+          <button type="button" onclick="fillDemoAccount('posko_jtng', 'sandi_posko_jtng')" class="px-2.5 py-1.5 rounded-lg bg-[#E05A22]/15 hover:bg-[#E05A22]/25 text-[#8A3310] text-xs font-semibold text-left">
+            Posko Jatinegara: posko_jtng
+          </button>
+          <button type="button" onclick="fillDemoAccount('posko_kpmly', 'sandi_posko_kpmly')" class="px-2.5 py-1.5 rounded-lg bg-[#E05A22]/15 hover:bg-[#E05A22]/25 text-[#8A3310] text-xs font-semibold text-left">
+            Posko Kp. Melayu: posko_kpmly
+          </button>
+          <button type="button" onclick="fillDemoAccount('posko_pjrg', 'sandi_posko_pjrg')" class="px-2.5 py-1.5 rounded-lg bg-[#E05A22]/15 hover:bg-[#E05A22]/25 text-[#8A3310] text-xs font-semibold text-left col-span-2">
+            Posko Penjaringan: posko_pjrg
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer class="bg-[#FFFDF9] border-t border-[#E3DAC8] mt-12">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#6E655A]">
+      <div class="flex items-center gap-2.5">
+        <span class="font-bold text-[#111111]">SILOG-JKT</span>
+        <span>·</span>
+        <span>Sistem Informasi Bantuan dan Distribusi Logistik Provinsi DKI Jakarta</span>
+      </div>
+      <div>
+        <a href="https://bpbd.jakarta.go.id" target="_blank" rel="noopener noreferrer" class="text-[#E05A22] hover:underline font-bold">Portal Resmi BPBD DKI Jakarta ↗</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- JAVASCRIPT APPLICATION ENGINE                                         -->
+  <!-- ===================================================================== -->
+  <script>
+    const STORAGE_KEY = 'silog_jkt_state_v3';
+
+    function getDefaultDatabase() {
+      return {
+        lastUpdated: '31 Okt 2026, 11:30 WIB',
+        bencana: [
+          { id_bencana: 'BNC01', jenis: 'Kebakaran Permukiman', tanggal_kejadian: '2026-08-04', wilayah: 'Jakarta Barat', status: 'Selesai', tingkatKeparahan: 'SEDANG', keterangan: 'Kebakaran di permukiman padat penduduk Cengkareng & Kalideres' },
+          { id_bencana: 'BNC02', jenis: 'Angin Kencang', tanggal_kejadian: '2026-08-23', wilayah: 'Jakarta Selatan', status: 'Selesai', tingkatKeparahan: 'RINGAN', keterangan: 'Rumah warga rusak akibat angin kencang di Pasar Minggu' },
+          { id_bencana: 'BNC03', jenis: 'Banjir Rob', tanggal_kejadian: '2026-09-12', wilayah: 'Jakarta Utara', status: 'Aktif', tingkatKeparahan: 'BERAT', keterangan: 'Air laut pasang menggenangi permukiman pesisir Penjaringan' },
+          { id_bencana: 'BNC04', jenis: 'Kebakaran Permukiman', tanggal_kejadian: '2026-09-30', wilayah: 'Jakarta Timur', status: 'Selesai', tingkatKeparahan: 'SEDANG', keterangan: 'Kebakaran di permukiman padat penduduk Cakung' },
+          { id_bencana: 'BNC05', jenis: 'Banjir Luapan Kali', tanggal_kejadian: '2026-10-18', wilayah: 'Jakarta Timur', status: 'Aktif', tingkatKeparahan: 'BERAT', keterangan: 'Luapan sungai Ciliwung merendam permukiman bantaran Kampung Melayu & Jatinegara' }
+        ],
+        posko: [
+          { id_posko: 'PSK01', nama: 'Posko Cengkareng', alamat: 'Jl. Kapuk Raya No. 12, Cengkareng', wilayah: 'Jakarta Barat', kontak: '021-54390001', status: 'Nonaktif', id_bencana: 'BNC01', kapasitas: 300, jumlahPengungsi: 0, lat: -6.1489, lng: 106.7351 },
+          { id_posko: 'PSK02', nama: 'Posko Kalideres', alamat: 'Jl. Daan Mogot Km 14, Kalideres', wilayah: 'Jakarta Barat', kontak: '021-54390002', status: 'Nonaktif', id_bencana: 'BNC01', kapasitas: 250, jumlahPengungsi: 0, lat: -6.1532, lng: 106.7068 },
+          { id_posko: 'PSK03', nama: 'Posko Pasar Minggu', alamat: 'Jl. Raya Pasar Minggu No. 40', wilayah: 'Jakarta Selatan', kontak: '021-78840003', status: 'Nonaktif', id_bencana: 'BNC02', kapasitas: 200, jumlahPengungsi: 0, lat: -6.2835, lng: 106.8442 },
+          { id_posko: 'PSK04', nama: 'Posko Penjaringan', alamat: 'Jl. Pluit Raya No. 5, Penjaringan', wilayah: 'Jakarta Utara', kontak: '021-66900004', status: 'Aktif', id_bencana: 'BNC03', kapasitas: 500, jumlahPengungsi: 410, lat: -6.1264, lng: 106.7925 },
+          { id_posko: 'PSK05', nama: 'Posko Cakung', alamat: 'Jl. Raya Bekasi Km 22, Cakung', wilayah: 'Jakarta Timur', kontak: '021-46000005', status: 'Nonaktif', id_bencana: 'BNC04', kapasitas: 250, jumlahPengungsi: 0, lat: -6.1823, lng: 106.9421 },
+          { id_posko: 'PSK06', nama: 'Posko Kampung Melayu', alamat: 'Jl. Jatinegara Barat No. 8', wilayah: 'Jakarta Timur', kontak: '021-81900006', status: 'Aktif', id_bencana: 'BNC05', kapasitas: 450, jumlahPengungsi: 390, lat: -6.2242, lng: 106.8665 },
+          { id_posko: 'PSK07', nama: 'Posko Jatinegara', alamat: 'Jl. Jatinegara Timur No. 21', wilayah: 'Jakarta Timur', kontak: '021-81900007', status: 'Aktif', id_bencana: 'BNC05', kapasitas: 320, jumlahPengungsi: 340, lat: -6.2155, lng: 106.8705 }
+        ],
+        pengguna: [
+          { id_pengguna: 'USR01', nama_pengguna: 'bpbd_andi', kata_sandi: 'sandi_bpbd_andi', peran: 'BPBD', id_posko: null },
+          { id_pengguna: 'USR02', nama_pengguna: 'bpbd_sinta', kata_sandi: 'sandi_bpbd_sinta', peran: 'BPBD', id_posko: null },
+          { id_pengguna: 'USR03', nama_pengguna: 'posko_cgkr', kata_sandi: 'sandi_posko_cgkr', peran: 'POSKO', id_posko: 'PSK01' },
+          { id_pengguna: 'USR04', nama_pengguna: 'posko_pjrg', kata_sandi: 'sandi_posko_pjrg', peran: 'POSKO', id_posko: 'PSK04' },
+          { id_pengguna: 'USR05', nama_pengguna: 'posko_kpmly', kata_sandi: 'sandi_posko_kpmly', peran: 'POSKO', id_posko: 'PSK06' },
+          { id_pengguna: 'USR06', nama_pengguna: 'posko_jtng', kata_sandi: 'sandi_posko_jtng', peran: 'POSKO', id_posko: 'PSK07' }
+        ],
+        jenis_logistik: [
+          { id_jenis: 'JNS01', nama: 'Beras', satuan: 'kg' },
+          { id_jenis: 'JNS02', nama: 'Air Mineral', satuan: 'dus' },
+          { id_jenis: 'JNS03', nama: 'Mi Instan', satuan: 'dus' },
+          { id_jenis: 'JNS04', nama: 'Selimut', satuan: 'lembar' },
+          { id_jenis: 'JNS05', nama: 'Paket Kebersihan', satuan: 'paket' },
+          { id_jenis: 'JNS06', nama: 'Terpal', satuan: 'lembar' }
+        ],
+        bantuan_masuk: [
+          { id_bantuan: 'BM001', sumber: 'PT Sumber Pangan Nusantara', tanggal_masuk: '2026-08-01', jumlah: 1500, id_jenis: 'JNS01', id_pengguna: 'USR01' },
+          { id_bantuan: 'BM002', sumber: 'Yayasan Peduli Jakarta', tanggal_masuk: '2026-08-01', jumlah: 600, id_jenis: 'JNS02', id_pengguna: 'USR01' },
+          { id_bantuan: 'BM003', sumber: 'PMI DKI Jakarta', tanggal_masuk: '2026-08-02', jumlah: 400, id_jenis: 'JNS03', id_pengguna: 'USR02' },
+          { id_bantuan: 'BM004', sumber: 'Kementerian Sosial', tanggal_masuk: '2026-08-02', jumlah: 500, id_jenis: 'JNS04', id_pengguna: 'USR02' },
+          { id_bantuan: 'BM005', sumber: 'Donatur Perorangan', tanggal_masuk: '2026-08-03', jumlah: 250, id_jenis: 'JNS05', id_pengguna: 'USR01' },
+          { id_bantuan: 'BM006', sumber: 'Dinas Sosial DKI', tanggal_masuk: '2026-08-03', jumlah: 150, id_jenis: 'JNS06', id_pengguna: 'USR02' },
+          { id_bantuan: 'BM007', sumber: 'Koperasi Warga Sejahtera', tanggal_masuk: '2026-08-18', jumlah: 800, id_jenis: 'JNS01', id_pengguna: 'USR01' },
+          { id_bantuan: 'BM008', sumber: 'PT Aqua Sejuk Abadi', tanggal_masuk: '2026-08-18', jumlah: 500, id_jenis: 'JNS02', id_pengguna: 'USR02' },
+          { id_bantuan: 'BM009', sumber: 'Komunitas Berbagi Jakarta', tanggal_masuk: '2026-08-20', jumlah: 300, id_jenis: 'JNS03', id_pengguna: 'USR01' },
+          { id_bantuan: 'BM010', sumber: 'Donatur Perorangan', tanggal_masuk: '2026-08-22', jumlah: 400, id_jenis: 'JNS04', id_pengguna: 'USR02' },
+          { id_bantuan: 'BM011', sumber: 'Yayasan Peduli Jakarta', tanggal_masuk: '2026-09-05', jumlah: 250, id_jenis: 'JNS05', id_pengguna: 'USR01' },
+          { id_bantuan: 'BM012', sumber: 'PT Sumber Pangan Nusantara', tanggal_masuk: '2026-09-08', jumlah: 1000, id_jenis: 'JNS01', id_pengguna: 'USR01' },
+          { id_bantuan: 'BM013', sumber: 'PMI DKI Jakarta', tanggal_masuk: '2026-09-09', jumlah: 400, id_jenis: 'JNS02', id_pengguna: 'USR02' },
+          { id_bantuan: 'BM014', sumber: 'Kementerian Sosial', tanggal_masuk: '2026-09-10', jumlah: 400, id_jenis: 'JNS04', id_pengguna: 'USR01' },
+          { id_bantuan: 'BM015', sumber: 'Dinas Sosial DKI', tanggal_masuk: '2026-09-10', jumlah: 130, id_jenis: 'JNS06', id_pengguna: 'USR02' },
+          { id_bantuan: 'BM016', sumber: 'Komunitas Berbagi Jakarta', tanggal_masuk: '2026-09-18', jumlah: 350, id_jenis: 'JNS03', id_pengguna: 'USR02' },
+          { id_bantuan: 'BM017', sumber: 'Donatur Perorangan', tanggal_masuk: '2026-09-24', jumlah: 200, id_jenis: 'JNS05', id_pengguna: 'USR01' },
+          { id_bantuan: 'BM018', sumber: 'Koperasi Warga Sejahtera', tanggal_masuk: '2026-09-25', jumlah: 600, id_jenis: 'JNS01', id_pengguna: 'USR02' },
+          { id_bantuan: 'BM019', sumber: 'PT Aqua Sejuk Abadi', tanggal_masuk: '2026-09-29', jumlah: 300, id_jenis: 'JNS02', id_pengguna: 'USR01' },
+          { id_bantuan: 'BM020', sumber: 'PT Sumber Pangan Nusantara', tanggal_masuk: '2026-10-10', jumlah: 300, id_jenis: 'JNS01', id_pengguna: 'USR01' },
+          { id_bantuan: 'BM021', sumber: 'PMI DKI Jakarta', tanggal_masuk: '2026-10-12', jumlah: 250, id_jenis: 'JNS03', id_pengguna: 'USR02' },
+          { id_bantuan: 'BM022', sumber: 'Kementerian Sosial', tanggal_masuk: '2026-10-14', jumlah: 600, id_jenis: 'JNS04', id_pengguna: 'USR01' },
+          { id_bantuan: 'BM023', sumber: 'Dinas Sosial DKI', tanggal_masuk: '2026-10-15', jumlah: 120, id_jenis: 'JNS06', id_pengguna: 'USR02' },
+          { id_bantuan: 'BM024', sumber: 'Yayasan Peduli Jakarta', tanggal_masuk: '2026-10-17', jumlah: 100, id_jenis: 'JNS05', id_pengguna: 'USR01' }
+        ],
+        stok_gudang: [
+          { id_stok: 'STG01', id_jenis: 'JNS01', jumlah: 650 },
+          { id_stok: 'STG02', id_jenis: 'JNS02', jumlah: 360 },
+          { id_stok: 'STG03', id_jenis: 'JNS03', jumlah: 300 },
+          { id_stok: 'STG04', id_jenis: 'JNS04', jumlah: 700 },
+          { id_stok: 'STG05', id_jenis: 'JNS05', jumlah: 250 },
+          { id_stok: 'STG06', id_jenis: 'JNS06', jumlah: 140 }
+        ],
+        distribusi: [
+          { id_distribusi: 'DST001', id_bencana: 'BNC01', id_posko: 'PSK01', id_jenis: 'JNS01', id_pengguna: 'USR01', jumlah: 500, tanggal_kirim: '2026-08-05', status: 'Diterima', jumlah_diterima: 500, tanggal_terima: '2026-08-06', catatan: null },
+          { id_distribusi: 'DST002', id_bencana: 'BNC01', id_posko: 'PSK01', id_jenis: 'JNS02', id_pengguna: 'USR01', jumlah: 200, tanggal_kirim: '2026-08-05', status: 'Diterima', jumlah_diterima: 200, tanggal_terima: '2026-08-06', catatan: null },
+          { id_distribusi: 'DST003', id_bencana: 'BNC01', id_posko: 'PSK01', id_jenis: 'JNS03', id_pengguna: 'USR01', jumlah: 150, tanggal_kirim: '2026-08-06', status: 'Diterima', jumlah_diterima: 150, tanggal_terima: '2026-08-07', catatan: null },
+          { id_distribusi: 'DST004', id_bencana: 'BNC01', id_posko: 'PSK02', id_jenis: 'JNS01', id_pengguna: 'USR01', jumlah: 400, tanggal_kirim: '2026-08-06', status: 'Diterima', jumlah_diterima: 395, tanggal_terima: '2026-08-07', catatan: 'Kantong sobek, 5 kg tumpah' },
+          { id_distribusi: 'DST005', id_bencana: 'BNC01', id_posko: 'PSK02', id_jenis: 'JNS04', id_pengguna: 'USR02', jumlah: 300, tanggal_kirim: '2026-08-07', status: 'Diterima', jumlah_diterima: 300, tanggal_terima: '2026-08-08', catatan: null },
+          { id_distribusi: 'DST006', id_bencana: 'BNC01', id_posko: 'PSK01', id_jenis: 'JNS05', id_pengguna: 'USR02', jumlah: 100, tanggal_kirim: '2026-08-09', status: 'Diterima', jumlah_diterima: 100, tanggal_terima: '2026-08-10', catatan: null },
+          { id_distribusi: 'DST007', id_bencana: 'BNC01', id_posko: 'PSK02', id_jenis: 'JNS06', id_pengguna: 'USR02', jumlah: 80, tanggal_kirim: '2026-08-10', status: 'Diterima', jumlah_diterima: 80, tanggal_terima: '2026-08-11', catatan: null },
+          { id_distribusi: 'DST008', id_bencana: 'BNC02', id_posko: 'PSK03', id_jenis: 'JNS01', id_pengguna: 'USR01', jumlah: 350, tanggal_kirim: '2026-08-24', status: 'Diterima', jumlah_diterima: 350, tanggal_terima: '2026-08-25', catatan: null },
+          { id_distribusi: 'DST009', id_bencana: 'BNC02', id_posko: 'PSK03', id_jenis: 'JNS02', id_pengguna: 'USR01', jumlah: 150, tanggal_kirim: '2026-08-24', status: 'Diterima', jumlah_diterima: 150, tanggal_terima: '2026-08-25', catatan: null },
+          { id_distribusi: 'DST010', id_bencana: 'BNC02', id_posko: 'PSK03', id_jenis: 'JNS03', id_pengguna: 'USR02', jumlah: 120, tanggal_kirim: '2026-08-25', status: 'Diterima', jumlah_diterima: 118, tanggal_terima: '2026-08-26', catatan: '2 dus rusak' },
+          { id_distribusi: 'DST011', id_bencana: 'BNC02', id_posko: 'PSK03', id_jenis: 'JNS04', id_pengguna: 'USR02', jumlah: 200, tanggal_kirim: '2026-08-26', status: 'Diterima', jumlah_diterima: 200, tanggal_terima: '2026-08-27', catatan: null },
+          { id_distribusi: 'DST012', id_bencana: 'BNC02', id_posko: 'PSK03', id_jenis: 'JNS05', id_pengguna: 'USR01', jumlah: 80, tanggal_kirim: '2026-08-28', status: 'Diterima', jumlah_diterima: 80, tanggal_terima: '2026-08-29', catatan: null },
+          { id_distribusi: 'DST013', id_bencana: 'BNC03', id_posko: 'PSK04', id_jenis: 'JNS01', id_pengguna: 'USR01', jumlah: 600, tanggal_kirim: '2026-09-13', status: 'Diterima', jumlah_diterima: 600, tanggal_terima: '2026-09-14', catatan: null },
+          { id_distribusi: 'DST014', id_bencana: 'BNC03', id_posko: 'PSK04', id_jenis: 'JNS02', id_pengguna: 'USR01', jumlah: 300, tanggal_kirim: '2026-09-13', status: 'Diterima', jumlah_diterima: 300, tanggal_terima: '2026-09-14', catatan: null },
+          { id_distribusi: 'DST015', id_bencana: 'BNC03', id_posko: 'PSK04', id_jenis: 'JNS03', id_pengguna: 'USR02', jumlah: 250, tanggal_kirim: '2026-09-14', status: 'Diterima', jumlah_diterima: 250, tanggal_terima: '2026-09-15', catatan: null },
+          { id_distribusi: 'DST016', id_bencana: 'BNC03', id_posko: 'PSK04', id_jenis: 'JNS04', id_pengguna: 'USR02', jumlah: 250, tanggal_kirim: '2026-09-15', status: 'Diterima', jumlah_diterima: 250, tanggal_terima: '2026-09-16', catatan: null },
+          { id_distribusi: 'DST017', id_bencana: 'BNC03', id_posko: 'PSK04', id_jenis: 'JNS06', id_pengguna: 'USR01', jumlah: 120, tanggal_kirim: '2026-09-16', status: 'Diterima', jumlah_diterima: 118, tanggal_terima: '2026-09-17', catatan: '2 lembar sobek' },
+          { id_distribusi: 'DST018', id_bencana: 'BNC03', id_posko: 'PSK04', id_jenis: 'JNS05', id_pengguna: 'USR01', jumlah: 150, tanggal_kirim: '2026-09-20', status: 'Diterima', jumlah_diterima: 150, tanggal_terima: '2026-09-21', catatan: null },
+          { id_distribusi: 'DST019', id_bencana: 'BNC03', id_posko: 'PSK04', id_jenis: 'JNS01', id_pengguna: 'USR02', jumlah: 450, tanggal_kirim: '2026-09-27', status: 'Diterima', jumlah_diterima: 450, tanggal_terima: '2026-09-28', catatan: null },
+          { id_distribusi: 'DST020', id_bencana: 'BNC03', id_posko: 'PSK04', id_jenis: 'JNS02', id_pengguna: 'USR02', jumlah: 200, tanggal_kirim: '2026-10-04', status: 'Diterima', jumlah_diterima: 200, tanggal_terima: '2026-10-05', catatan: null },
+          { id_distribusi: 'DST021', id_bencana: 'BNC04', id_posko: 'PSK05', id_jenis: 'JNS01', id_pengguna: 'USR01', jumlah: 300, tanggal_kirim: '2026-10-01', status: 'Diterima', jumlah_diterima: 300, tanggal_terima: '2026-10-02', catatan: null },
+          { id_distribusi: 'DST022', id_bencana: 'BNC04', id_posko: 'PSK05', id_jenis: 'JNS02', id_pengguna: 'USR01', jumlah: 120, tanggal_kirim: '2026-10-01', status: 'Diterima', jumlah_diterima: 120, tanggal_terima: '2026-10-02', catatan: null },
+          { id_distribusi: 'DST023', id_bencana: 'BNC04', id_posko: 'PSK05', id_jenis: 'JNS03', id_pengguna: 'USR02', jumlah: 100, tanggal_kirim: '2026-10-02', status: 'Diterima', jumlah_diterima: 100, tanggal_terima: '2026-10-03', catatan: null },
+          { id_distribusi: 'DST024', id_bencana: 'BNC04', id_posko: 'PSK05', id_jenis: 'JNS04', id_pengguna: 'USR02', jumlah: 150, tanggal_kirim: '2026-10-03', status: 'Diterima', jumlah_diterima: 150, tanggal_terima: '2026-10-04', catatan: null },
+          { id_distribusi: 'DST025', id_bencana: 'BNC04', id_posko: 'PSK05', id_jenis: 'JNS06', id_pengguna: 'USR01', jumlah: 60, tanggal_kirim: '2026-10-05', status: 'Diterima', jumlah_diterima: 60, tanggal_terima: '2026-10-06', catatan: null },
+          { id_distribusi: 'DST026', id_bencana: 'BNC05', id_posko: 'PSK06', id_jenis: 'JNS01', id_pengguna: 'USR01', jumlah: 500, tanggal_kirim: '2026-10-19', status: 'Diterima', jumlah_diterima: 500, tanggal_terima: '2026-10-20', catatan: null },
+          { id_distribusi: 'DST027', id_bencana: 'BNC05', id_posko: 'PSK06', id_jenis: 'JNS02', id_pengguna: 'USR01', jumlah: 250, tanggal_kirim: '2026-10-19', status: 'Diterima', jumlah_diterima: 250, tanggal_terima: '2026-10-20', catatan: null },
+          { id_distribusi: 'DST028', id_bencana: 'BNC05', id_posko: 'PSK07', id_jenis: 'JNS01', id_pengguna: 'USR02', jumlah: 450, tanggal_kirim: '2026-10-20', status: 'Diterima', jumlah_diterima: 445, tanggal_terima: '2026-10-21', catatan: '5 kg tumpah saat pengangkutan' },
+          { id_distribusi: 'DST029', id_bencana: 'BNC05', id_posko: 'PSK07', id_jenis: 'JNS03', id_pengguna: 'USR02', jumlah: 200, tanggal_kirim: '2026-10-21', status: 'Diterima', jumlah_diterima: 200, tanggal_terima: '2026-10-22', catatan: null },
+          { id_distribusi: 'DST030', id_bencana: 'BNC05', id_posko: 'PSK06', id_jenis: 'JNS04', id_pengguna: 'USR01', jumlah: 300, tanggal_kirim: '2026-10-22', status: 'Diterima', jumlah_diterima: 300, tanggal_terima: '2026-10-23', catatan: null },
+          { id_distribusi: 'DST031', id_bencana: 'BNC05', id_posko: 'PSK07', id_jenis: 'JNS05', id_pengguna: 'USR02', jumlah: 120, tanggal_kirim: '2026-10-24', status: 'Diterima', jumlah_diterima: 120, tanggal_terima: '2026-10-25', catatan: null },
+          { id_distribusi: 'DST032', id_bencana: 'BNC05', id_posko: 'PSK06', id_jenis: 'JNS03', id_pengguna: 'USR01', jumlah: 180, tanggal_kirim: '2026-10-26', status: 'Diterima', jumlah_diterima: 180, tanggal_terima: '2026-10-27', catatan: null },
+          { id_distribusi: 'DST033', id_bencana: 'BNC05', id_posko: 'PSK07', id_jenis: 'JNS02', id_pengguna: 'USR02', jumlah: 220, tanggal_kirim: '2026-10-28', status: 'Dikirim', jumlah_diterima: null, tanggal_terima: null, catatan: 'Dalam perjalanan armada BPBD Timur' },
+          { id_distribusi: 'DST034', id_bencana: 'BNC05', id_posko: 'PSK06', id_jenis: 'JNS05', id_pengguna: 'USR01', jumlah: 100, tanggal_kirim: '2026-10-29', status: 'Dikirim', jumlah_diterima: null, tanggal_terima: null, catatan: 'Sedang menuju Posko Kp. Melayu' },
+          { id_distribusi: 'DST035', id_bencana: 'BNC05', id_posko: 'PSK07', id_jenis: 'JNS04', id_pengguna: 'USR02', jumlah: 250, tanggal_kirim: '2026-10-30', status: 'Direncanakan', jumlah_diterima: null, tanggal_terima: null, catatan: 'Jadwal pengiriman besok pagi' },
+          { id_distribusi: 'DST036', id_bencana: 'BNC05', id_posko: 'PSK06', id_jenis: 'JNS06', id_pengguna: 'USR01', jumlah: 90, tanggal_kirim: '2026-10-31', status: 'Direncanakan', jumlah_diterima: null, tanggal_terima: null, catatan: 'Menunggu penjadwalan truk' }
+        ],
+        kebutuhan_logistik: [
+          { id_kebutuhan: 'KBT01', id_posko: 'PSK04', id_jenis: 'JNS01', jumlah_dibutuhkan: 800, tanggal: '2026-10-28', tingkatUrgensi: 'TINGGI' },
+          { id_kebutuhan: 'KBT02', id_posko: 'PSK04', id_jenis: 'JNS02', jumlah_dibutuhkan: 400, tanggal: '2026-10-28', tingkatUrgensi: 'TINGGI' },
+          { id_kebutuhan: 'KBT03', id_posko: 'PSK04', id_jenis: 'JNS04', jumlah_dibutuhkan: 300, tanggal: '2026-10-28', tingkatUrgensi: 'SEDANG' },
+          { id_kebutuhan: 'KBT04', id_posko: 'PSK04', id_jenis: 'JNS06', jumlah_dibutuhkan: 200, tanggal: '2026-10-28', tingkatUrgensi: 'TINGGI' },
+          { id_kebutuhan: 'KBT05', id_posko: 'PSK06', id_jenis: 'JNS01', jumlah_dibutuhkan: 700, tanggal: '2026-10-29', tingkatUrgensi: 'TINGGI' },
+          { id_kebutuhan: 'KBT06', id_posko: 'PSK06', id_jenis: 'JNS02', jumlah_dibutuhkan: 400, tanggal: '2026-10-29', tingkatUrgensi: 'SEDANG' },
+          { id_kebutuhan: 'KBT07', id_posko: 'PSK06', id_jenis: 'JNS03', jumlah_dibutuhkan: 300, tanggal: '2026-10-29', tingkatUrgensi: 'RENDAH' },
+          { id_kebutuhan: 'KBT08', id_posko: 'PSK06', id_jenis: 'JNS04', jumlah_dibutuhkan: 450, tanggal: '2026-10-29', tingkatUrgensi: 'TINGGI' },
+          { id_kebutuhan: 'KBT09', id_posko: 'PSK06', id_jenis: 'JNS05', jumlah_dibutuhkan: 250, tanggal: '2026-10-29', tingkatUrgensi: 'SEDANG' },
+          { id_kebutuhan: 'KBT10', id_posko: 'PSK07', id_jenis: 'JNS01', jumlah_dibutuhkan: 650, tanggal: '2026-10-29', tingkatUrgensi: 'TINGGI' },
+          { id_kebutuhan: 'KBT11', id_posko: 'PSK07', id_jenis: 'JNS02', jumlah_dibutuhkan: 500, tanggal: '2026-10-29', tingkatUrgensi: 'TINGGI' },
+          { id_kebutuhan: 'KBT12', id_posko: 'PSK07', id_jenis: 'JNS03', jumlah_dibutuhkan: 300, tanggal: '2026-10-29', tingkatUrgensi: 'SEDANG' },
+          { id_kebutuhan: 'KBT13', id_posko: 'PSK07', id_jenis: 'JNS04', jumlah_dibutuhkan: 400, tanggal: '2026-10-29', tingkatUrgensi: 'TINGGI' },
+          { id_kebutuhan: 'KBT14', id_posko: 'PSK07', id_jenis: 'JNS05', jumlah_dibutuhkan: 200, tanggal: '2026-10-29', tingkatUrgensi: 'RENDAH' },
+          { id_kebutuhan: 'KBT15', id_posko: 'PSK05', id_jenis: 'JNS06', jumlah_dibutuhkan: 100, tanggal: '2026-10-04', tingkatUrgensi: 'RENDAH' }
+        ],
+        stok_posko: [
+          { id_stok: 'STP01', id_posko: 'PSK04', id_jenis: 'JNS01', jumlah: 520, tanggal_pembaruan: '2026-10-31 09:00:00' },
+          { id_stok: 'STP02', id_posko: 'PSK04', id_jenis: 'JNS02', jumlah: 150, tanggal_pembaruan: '2026-10-31 09:00:00' },
+          { id_stok: 'STP03', id_posko: 'PSK04', id_jenis: 'JNS04', jumlah: 120, tanggal_pembaruan: '2026-10-31 09:00:00' },
+          { id_stok: 'STP04', id_posko: 'PSK04', id_jenis: 'JNS06', jumlah: 40, tanggal_pembaruan: '2026-10-31 09:00:00' },
+          { id_stok: 'STP05', id_posko: 'PSK06', id_jenis: 'JNS01', jumlah: 380, tanggal_pembaruan: '2026-10-31 10:15:00' },
+          { id_stok: 'STP06', id_posko: 'PSK06', id_jenis: 'JNS02', jumlah: 180, tanggal_pembaruan: '2026-10-31 10:15:00' },
+          { id_stok: 'STP07', id_posko: 'PSK06', id_jenis: 'JNS03', jumlah: 150, tanggal_pembaruan: '2026-10-31 10:15:00' },
+          { id_stok: 'STP08', id_posko: 'PSK06', id_jenis: 'JNS04', jumlah: 160, tanggal_pembaruan: '2026-10-31 10:15:00' },
+          { id_stok: 'STP09', id_posko: 'PSK06', id_jenis: 'JNS05', jumlah: 60, tanggal_pembaruan: '2026-10-31 10:15:00' },
+          { id_stok: 'STP10', id_posko: 'PSK07', id_jenis: 'JNS01', jumlah: 300, tanggal_pembaruan: '2026-10-31 11:30:00' },
+          { id_stok: 'STP11', id_posko: 'PSK07', id_jenis: 'JNS02', jumlah: 90, tanggal_pembaruan: '2026-10-31 11:30:00' },
+          { id_stok: 'STP12', id_posko: 'PSK07', id_jenis: 'JNS03', jumlah: 100, tanggal_pembaruan: '2026-10-31 11:30:00' },
+          { id_stok: 'STP13', id_posko: 'PSK07', id_jenis: 'JNS04', jumlah: 80, tanggal_pembaruan: '2026-10-31 11:30:00' },
+          { id_stok: 'STP14', id_posko: 'PSK07', id_jenis: 'JNS05', jumlah: 70, tanggal_pembaruan: '2026-10-31 11:30:00' },
+          { id_stok: 'STP15', id_posko: 'PSK05', id_jenis: 'JNS06', jumlah: 70, tanggal_pembaruan: '2026-10-06 14:00:00' }
+        ],
+        log_audit: [
+          { id_log: 1, id_pengguna: 'USR01', waktu: '2026-10-19 08:15:00', data_terkait: 'distribusi DST026', nilai_sebelum: 'status=Direncanakan', nilai_sesudah: 'status=Dikirim' },
+          { id_log: 2, id_pengguna: 'USR05', waktu: '2026-10-20 13:40:00', data_terkait: 'distribusi DST026', nilai_sebelum: 'status=Dikirim', nilai_sesudah: 'status=Diterima' },
+          { id_log: 3, id_pengguna: 'USR02', waktu: '2026-10-20 09:05:00', data_terkait: 'distribusi DST028', nilai_sebelum: 'status=Direncanakan', nilai_sesudah: 'status=Dikirim' },
+          { id_log: 4, id_pengguna: 'USR06', waktu: '2026-10-21 15:20:00', data_terkait: 'distribusi DST028', nilai_sebelum: 'status=Dikirim; jumlah_diterima=NULL', nilai_sesudah: 'status=Diterima; jumlah_diterima=445' },
+          { id_log: 5, id_pengguna: 'USR01', waktu: '2026-10-17 10:00:00', data_terkait: 'bantuan_masuk BM024', nilai_sebelum: '-', nilai_sesudah: 'jumlah=100' },
+          { id_log: 6, id_pengguna: 'USR05', waktu: '2026-10-31 10:15:00', data_terkait: 'stok_posko STP05', nilai_sebelum: 'jumlah=330', nilai_sesudah: 'jumlah=380' }
+        ]
+      };
+    }
+
+    let db = (function() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) return JSON.parse(saved);
+      } catch (e) {}
+      return getDefaultDatabase();
+    })();
+
+    let currentUser = null;
+    let currentUserLocation = {
+      lat: -6.1754,
+      lng: 106.8272,
+      label: 'Monas, Gambir, Jakarta Pusat (-6.1754, 106.8272)'
+    };
+    let leafletMap = null;
+    let mapMarkersLayer = null;
+    let bpbdCharts = [];
+    let sessionTimeoutTimer = null;
+    const SESSION_TIMEOUT_MS = 30 * 60 * 1000;
+
+    function maskPersonalName(rawName) {
+      if (!rawName) return '-';
+      const clean = String(rawName).trim();
+      const orgPrefixes = ['PT ', 'CV ', 'Yayasan ', 'PMI ', 'Kementerian ', 'Dinas ', 'Koperasi ', 'Komunitas '];
+      const isOrg = orgPrefixes.some(function(p) { return clean.toLowerCase().indexOf(p.toLowerCase()) !== -1; });
+      if (isOrg) return clean;
+      return clean.split(/\s+/).map(function(part) {
+        if (part.length <= 2) return part[0] + '*';
+        return part.slice(0, 2) + '*'.repeat(Math.min(4, part.length - 2));
+      }).join(' ');
+    }
+
+    function maskPhoneNumber(phone) {
+      if (!phone) return '-';
+      const str = String(phone).trim();
+      if (str.length <= 6) return str;
+      return str.slice(0, 8) + '****';
+    }
+
+    function resetSessionInactivityTimer() {
+      if (sessionTimeoutTimer) clearTimeout(sessionTimeoutTimer);
+      if (!currentUser) return;
+      sessionTimeoutTimer = setTimeout(function() {
+        logoutUser();
+        showToast('Sesi berakhir otomatis setelah 30 menit tidak aktif. Silakan masuk kembali.', 'warning');
+      }, SESSION_TIMEOUT_MS);
+    }
+
+    ['click', 'keydown', 'mousemove', 'touchstart'].forEach(function(evt) {
+      document.addEventListener(evt, function() {
+        if (currentUser) resetSessionInactivityTimer();
+      }, { passive: true });
+    });
+
+    function getWibTimestamp() {
+      const now = new Date();
+      const pad = function(n) { return String(n).padStart(2, '0'); };
+      return now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + ' ' +
+             pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds());
+    }
+
+    function getDisplayWibTime() {
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+      const now = new Date();
+      const pad = function(n) { return String(n).padStart(2, '0'); };
+      return now.getDate() + ' ' + months[now.getMonth()] + ' ' + now.getFullYear() + ', ' +
+             pad(now.getHours()) + ':' + pad(now.getMinutes()) + ' WIB';
+    }
+
+    function saveDatabase() {
+      db.lastUpdated = getDisplayWibTime();
+      const el = document.getElementById('globalLastUpdated');
+      if (el) el.textContent = db.lastUpdated;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+      } catch (e) {}
+    }
+
+    function resetDatabaseToDefault() {
+      db = getDefaultDatabase();
+      saveDatabase();
+      refreshAllViews();
+      showToast('Data berhasil dikembalikan ke kondisi awal!', 'success');
+    }
+
+    function recordAuditLog(userId, dataTerkait, nilaiSebelum, nilaiSesudah) {
+      const nextId = db.log_audit.length > 0 ? Math.max.apply(null, db.log_audit.map(function(l) { return l.id_log; })) + 1 : 1;
+      db.log_audit.unshift({
+        id_log: nextId,
+        id_pengguna: userId,
+        waktu: getWibTimestamp(),
+        data_terkait: dataTerkait,
+        nilai_sebelum: nilaiSebelum,
+        nilai_sesudah: nilaiSesudah
+      });
+    }
+
+    function formatNumber(num) {
+      return Number(num || 0).toLocaleString('id-ID');
+    }
+
+    function getJenisById(id) {
+      return db.jenis_logistik.find(function(j) { return j.id_jenis === id; }) || { id_jenis: id, nama: id, satuan: 'unit' };
+    }
+
+    function getPoskoById(id) {
+      return db.posko.find(function(p) { return p.id_posko === id; }) || { id_posko: id, nama: id, wilayah: '-', alamat: '-' };
+    }
+
+    function getBencanaById(id) {
+      return db.bencana.find(function(b) { return b.id_bencana === id; }) || { id_bencana: id, jenis: id, wilayah: '-' };
+    }
+
+    function getPenggunaById(id) {
+      return db.pengguna.find(function(u) { return u.id_pengguna === id; }) || { id_pengguna: id, nama_pengguna: id };
+    }
+
+    function calculateHaversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const toRad = function(deg) { return deg * (Math.PI / 180); };
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      const c = 2 * Math.asin(Math.sqrt(a));
+      return R * c;
+    }
+
+    function showToast(message, type) {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-900 text-white border-emerald-700',
+        error: 'bg-rose-900 text-white border-rose-700',
+        warning: 'bg-amber-900 text-white border-amber-700',
+        info: 'bg-[#111111] text-white border-stone-700'
+      };
+      const cls = colors[type || 'info'] || colors.info;
+      toast.className = 'pointer-events-auto rounded-xl border px-4 py-3 text-xs sm:text-sm font-medium shadow-xl transition-all duration-300 ' + cls;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(function() {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(function() {
+          if (toast.parentNode) toast.parentNode.removeChild(toast);
+        }, 300);
+      }, 3800);
+    }
+
+    /* ROLE-BASED ACCESS CONTROL */
+    function syncRoleNavigationVisibility() {
+      const btnBpbd = document.getElementById('actor-btn-bpbd');
+      const btnPosko = document.getElementById('actor-btn-posko');
+
+      if (!currentUser) {
+        if (btnBpbd) { btnBpbd.classList.add('hidden'); btnBpbd.classList.remove('flex'); }
+        if (btnPosko) { btnPosko.classList.add('hidden'); btnPosko.classList.remove('flex'); }
+      } else if (currentUser.peran === 'BPBD') {
+        if (btnBpbd) { btnBpbd.classList.remove('hidden'); btnBpbd.classList.add('flex'); }
+        if (btnPosko) { btnPosko.classList.add('hidden'); btnPosko.classList.remove('flex'); }
+      } else if (currentUser.peran === 'POSKO') {
+        if (btnBpbd) { btnBpbd.classList.add('hidden'); btnBpbd.classList.remove('flex'); }
+        if (btnPosko) { btnPosko.classList.remove('hidden'); btnPosko.classList.add('flex'); }
+      }
+    }
+
+    function navigateDefaultByRole() {
+      if (!currentUser) {
+        switchActorView('masyarakat');
+      } else if (currentUser.peran === 'BPBD') {
+        switchActorView('bpbd');
+      } else {
+        switchActorView('posko');
+      }
+    }
+
+    function switchActorView(actor) {
+      if (actor === 'bpbd' && (!currentUser || currentUser.peran !== 'BPBD')) {
+        showToast('Akses ditolak: Halaman ini khusus Petugas BPBD.', 'error');
+        if (!currentUser) openLoginModal();
+        return;
+      }
+      if (actor === 'posko' && (!currentUser || currentUser.peran !== 'POSKO')) {
+        showToast('Akses ditolak: Halaman ini khusus Petugas Posko.', 'error');
+        if (!currentUser) openLoginModal();
+        return;
+      }
+
+      const viewPublic = document.getElementById('view-public');
+      const viewBpbd = document.getElementById('view-bpbd');
+      const viewPosko = document.getElementById('view-posko');
+
+      if (viewPublic) viewPublic.classList.add('hidden');
+      if (viewBpbd) viewBpbd.classList.add('hidden');
+      if (viewPosko) viewPosko.classList.add('hidden');
+
+      document.querySelectorAll('.actor-pill').forEach(function(btn) {
+        btn.classList.remove('bg-[#111111]', 'text-white', 'shadow-sm', 'font-bold');
+        btn.classList.add('text-[#6E655A]', 'font-semibold');
+      });
+
+      const activeBtn = document.getElementById('actor-btn-' + actor);
+      if (activeBtn) {
+        activeBtn.classList.add('bg-[#111111]', 'text-white', 'shadow-sm', 'font-bold');
+        activeBtn.classList.remove('text-[#6E655A]', 'font-semibold');
+      }
+
+      if (actor === 'bpbd') {
+        if (viewBpbd) viewBpbd.classList.remove('hidden');
+        const lbl = document.getElementById('bpbdActiveOfficerLabel');
+        if (lbl) lbl.textContent = 'Terautentikasi: ' + currentUser.nama_pengguna;
+        renderBpbdWorkspace();
+      } else if (actor === 'posko') {
+        if (viewPosko) viewPosko.classList.remove('hidden');
+        renderPoskoWorkspace();
+      } else if (actor === 'donatur') {
+        if (viewPublic) viewPublic.classList.remove('hidden');
+        switchPublicView('donasi');
+      } else {
+        if (viewPublic) viewPublic.classList.remove('hidden');
+        switchPublicView('bencana');
+      }
+    }
+
+    function switchPublicView(sub) {
+      const secBencana = document.getElementById('public-bencana-section');
+      const secDonasi = document.getElementById('public-donasi-section');
+      const tabBencana = document.getElementById('subtab-bencana');
+      const tabDonasi = document.getElementById('subtab-donasi');
+
+      document.querySelectorAll('.actor-pill').forEach(function(btn) {
+        btn.classList.remove('bg-[#111111]', 'text-white', 'shadow-sm', 'font-bold');
+        btn.classList.add('text-[#6E655A]', 'font-semibold');
+      });
+
+      if (sub === 'donasi') {
+        if (secBencana) secBencana.classList.add('hidden');
+        if (secDonasi) secDonasi.classList.remove('hidden');
+
+        if (tabDonasi) {
+          tabDonasi.classList.add('border-[#E05A22]', 'text-[#111111]', 'font-bold');
+          tabDonasi.classList.remove('border-transparent', 'text-[#6E655A]');
+        }
+        if (tabBencana) {
+          tabBencana.classList.remove('border-[#E05A22]', 'text-[#111111]', 'font-bold');
+          tabBencana.classList.add('border-transparent', 'text-[#6E655A]');
+        }
+
+        const donBtn = document.getElementById('actor-btn-donatur');
+        if (donBtn) {
+          donBtn.classList.add('bg-[#111111]', 'text-white', 'shadow-sm', 'font-bold');
+          donBtn.classList.remove('text-[#6E655A]', 'font-semibold');
+        }
+        renderPublicDonasi();
+      } else {
+        if (secDonasi) secDonasi.classList.add('hidden');
+        if (secBencana) secBencana.classList.remove('hidden');
+
+        if (tabBencana) {
+          tabBencana.classList.add('border-[#E05A22]', 'text-[#111111]', 'font-bold');
+          tabBencana.classList.remove('border-transparent', 'text-[#6E655A]');
+        }
+        if (tabDonasi) {
+          tabDonasi.classList.remove('border-[#E05A22]', 'text-[#111111]', 'font-bold');
+          tabDonasi.classList.add('border-transparent', 'text-[#6E655A]');
+        }
+
+        const masBtn = document.getElementById('actor-btn-masyarakat');
+        if (masBtn) {
+          masBtn.classList.add('bg-[#111111]', 'text-white', 'shadow-sm', 'font-bold');
+          masBtn.classList.remove('text-[#6E655A]', 'font-semibold');
+        }
+        renderPublicBencanaAndMap();
+
+        setTimeout(function() {
+          if (leafletMap) leafletMap.invalidateSize(true);
+        }, 250);
+      }
+    }
+
+    /* AUTHENTICATION */
+    function openLoginModal() {
+      document.getElementById('loginErrorBox').classList.add('hidden');
+      document.getElementById('loginModal').classList.remove('hidden');
+    }
+
+    function closeLoginModal() {
+      document.getElementById('loginModal').classList.add('hidden');
+    }
+
+    function fillDemoAccount(username, password) {
+      document.getElementById('loginUsername').value = username;
+      document.getElementById('loginPassword').value = password;
+      document.getElementById('loginErrorBox').classList.add('hidden');
+    }
+
+    function handleLoginSubmit(e) {
+      e.preventDefault();
+      const uname = document.getElementById('loginUsername').value.trim().toLowerCase();
+      const pwd = document.getElementById('loginPassword').value;
+
+      const user = db.pengguna.find(function(u) {
+        return u.nama_pengguna.toLowerCase() === uname && u.kata_sandi === pwd;
+      });
+
+      if (!user) {
+        document.getElementById('loginErrorBox').classList.remove('hidden');
+        return;
+      }
+
+      currentUser = user;
+      closeLoginModal();
+      resetSessionInactivityTimer();
+      syncRoleNavigationVisibility();
+
+      document.getElementById('authLoggedOut').classList.add('hidden');
+      const loggedInEl = document.getElementById('authLoggedIn');
+      loggedInEl.classList.remove('hidden');
+      loggedInEl.classList.add('flex');
+
+      document.getElementById('sessionRoleBadge').textContent = user.peran;
+      document.getElementById('sessionUserName').textContent = user.nama_pengguna;
+
+      if (user.peran === 'BPBD') {
+        document.getElementById('sessionSubInfo').textContent = 'Otoritas BPBD Provinsi DKI Jakarta';
+        showToast('Selamat datang, ' + user.nama_pengguna + ' (Petugas BPBD)', 'success');
+        switchActorView('bpbd');
+      } else {
+        const poskoObj = getPoskoById(user.id_posko);
+        document.getElementById('sessionSubInfo').textContent = poskoObj.nama;
+        showToast('Selamat datang, ' + user.nama_pengguna + ' (' + poskoObj.nama + ')', 'success');
+        switchActorView('posko');
+      }
+    }
+
+    function logoutUser() {
+      if (sessionTimeoutTimer) {
+        clearTimeout(sessionTimeoutTimer);
+        sessionTimeoutTimer = null;
+      }
+      currentUser = null;
+      syncRoleNavigationVisibility();
+      document.getElementById('authLoggedIn').classList.add('hidden');
+      document.getElementById('authLoggedIn').classList.remove('flex');
+      document.getElementById('authLoggedOut').classList.remove('hidden');
+      switchActorView('masyarakat');
+      showToast('Anda telah keluar dari sesi login petugas.', 'info');
+    }
+
+    /* LEAFLET MAP (100% FREE TILES WITHOUT API KEY) */
+    function initLeafletMap() {
+      if (typeof L === 'undefined') return;
+      const mapEl = document.getElementById('jakartaMap');
+      if (!mapEl) return;
+
+      leafletMap = L.map('jakartaMap', {
+        center: [-6.195, 106.825],
+        zoom: 11,
+        scrollWheelZoom: false
+      });
+
+      const esriStreet = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Tiles &copy; Esri &mdash; OpenStreetMap contributors · SILOG-JKT',
+        maxZoom: 19
+      });
+
+      const osmStandard = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors · SILOG-JKT',
+        maxZoom: 19
+      });
+
+      let fallbackActivated = false;
+      esriStreet.on('tileerror', function() {
+        if (!fallbackActivated && leafletMap) {
+          fallbackActivated = true;
+          leafletMap.removeLayer(esriStreet);
+          osmStandard.addTo(leafletMap);
+        }
+      });
+
+      esriStreet.addTo(leafletMap);
+      mapMarkersLayer = L.layerGroup().addTo(leafletMap);
+
+      setTimeout(function() {
+        if (leafletMap) leafletMap.invalidateSize(true);
+      }, 250);
+    }
+
+    function refreshMapView() {
+      if (!leafletMap) return;
+      leafletMap.setView([-6.195, 106.825], 11);
+      leafletMap.invalidateSize(true);
+    }
+
+    function setManualLocation(preset) {
+      const presets = {
+        monas: { lat: -6.1754, lng: 106.8272, label: 'Monas, Gambir, Jakarta Pusat (-6.1754, 106.8272)' },
+        pluit: { lat: -6.1225, lng: 106.7912, label: 'Pluit / Muara Baru, Jakarta Utara (-6.1225, 106.7912)' },
+        jatinegara: { lat: -6.2152, lng: 106.8701, label: 'Stasiun Jatinegara, Jakarta Timur (-6.2152, 106.8701)' },
+        cengkareng: { lat: -6.1495, lng: 106.7345, label: 'Cengkareng, Jakarta Barat (-6.1495, 106.7345)' },
+        pasarminggu: { lat: -6.2841, lng: 106.8448, label: 'Pasar Minggu, Jakarta Selatan (-6.2841, 106.8448)' }
+      };
+      currentUserLocation = presets[preset] || presets.monas;
+      document.getElementById('currentLocLabel').textContent = currentUserLocation.label;
+      renderPublicBencanaAndMap();
+    }
+
+    function detectUserGPS() {
+      if (!navigator.geolocation) {
+        showToast('Peramban tidak mendukung GPS. Pilih titik acuan secara manual.', 'warning');
+        return;
+      }
+      showToast('Mendeteksi koordinat lokasi Anda...', 'info');
+      navigator.geolocation.getCurrentPosition(
+        function(pos) {
+          const lat = Number(pos.coords.latitude.toFixed(4));
+          const lng = Number(pos.coords.longitude.toFixed(4));
+          currentUserLocation = {
+            lat: lat,
+            lng: lng,
+            label: 'Lokasi GPS Perangkat Anda (' + lat + ', ' + lng + ')'
+          };
+          document.getElementById('currentLocLabel').textContent = currentUserLocation.label;
+          renderPublicBencanaAndMap();
+          showToast('Lokasi GPS berhasil diperbarui!', 'success');
+        },
+        function() {
+          showToast('Izin GPS tidak tersedia. Menggunakan titik acuan wilayah.', 'warning');
+        },
+        { timeout: 6000 }
+      );
+    }
+
+    function renderPublicSummaryStats() {
+      const bencanaAktif = db.bencana.filter(function(b) { return b.status === 'Aktif'; });
+      const poskoAktif = db.posko.filter(function(p) { return p.status === 'Aktif'; });
+      const totalPengungsi = poskoAktif.reduce(function(sum, p) { return sum + Number(p.jumlahPengungsi || 0); }, 0);
+
+      let totalDefisit = 0;
+      let totalDibutuhkan = 0;
+      let totalStokTersedia = 0;
+      let urgentItemCount = 0;
+
+      db.kebutuhan_logistik.forEach(function(k) {
+        const posko = getPoskoById(k.id_posko);
+        if (posko.status !== 'Aktif') return;
+        const stokObj = db.stok_posko.find(function(s) { return s.id_posko === k.id_posko && s.id_jenis === k.id_jenis; });
+        const stok = stokObj ? stokObj.jumlah : 0;
+        const kurang = Math.max(0, k.jumlah_dibutuhkan - stok);
+        totalDibutuhkan += k.jumlah_dibutuhkan;
+        totalStokTersedia += Math.min(k.jumlah_dibutuhkan, stok);
+        if (kurang > 0) {
+          totalDefisit += kurang;
+          urgentItemCount++;
+        }
+      });
+
+      const pct = totalDibutuhkan > 0 ? ((totalStokTersedia / totalDibutuhkan) * 100) : 100;
+
+      const elBnc = document.getElementById('pubStatBencana');
+      const elPsk = document.getElementById('pubStatPosko');
+      const elPng = document.getElementById('pubStatPengungsi');
+      const elDef = document.getElementById('pubStatDefisit');
+      const elUrg = document.getElementById('badgeUrgentCount');
+      const elPct = document.getElementById('pubFulfillmentPct');
+      const elBar = document.getElementById('pubFulfillmentBar');
+
+      if (elBnc) elBnc.textContent = bencanaAktif.length;
+      if (elPsk) elPsk.textContent = poskoAktif.length + ' / ' + db.posko.length;
+      if (elPng) elPng.textContent = formatNumber(totalPengungsi);
+      if (elDef) elDef.textContent = formatNumber(totalDefisit);
+      if (elUrg) elUrg.textContent = urgentItemCount;
+      if (elPct) elPct.textContent = pct.toFixed(1).replace('.', ',') + '%';
+      if (elBar) elBar.style.width = Math.min(100, pct).toFixed(1) + '%';
+    }
+
+    function renderPublicBencanaAndMap() {
+      renderPublicSummaryStats();
+
+      const wilFilter = document.getElementById('filterPubWilayah').value;
+      const stFilter = document.getElementById('filterPubStatusBencana').value;
+
+      const filteredBencana = db.bencana.filter(function(b) {
+        const matchWil = wilFilter === 'ALL' || b.wilayah === wilFilter;
+        const matchSt = stFilter === 'ALL' || b.status === stFilter;
+        return matchWil && matchSt;
+      });
+
+      const bencanaGrid = document.getElementById('publicBencanaGrid');
+      if (filteredBencana.length === 0) {
+        bencanaGrid.innerHTML = '<div class="col-span-full bg-[#FFFDF9] rounded-2xl border border-[#E3DAC8] p-6 text-center text-sm text-[#6E655A]">Tidak ada kejadian bencana yang sesuai dengan filter saat ini.</div>';
+      } else {
+        bencanaGrid.innerHTML = filteredBencana.map(function(b) {
+          const isAktif = b.status === 'Aktif';
+          const relatedPoskos = db.posko.filter(function(p) { return p.id_bencana === b.id_bencana; });
+          const keparahanBadge = b.tingkatKeparahan === 'BERAT'
+            ? 'bg-rose-100 text-rose-800 border-rose-200'
+            : (b.tingkatKeparahan === 'SEDANG' ? 'bg-amber-100 text-amber-800 border-amber-200' : 'bg-stone-100 text-stone-700 border-stone-200');
+
+          return (
+            '<div class="bg-[#FFFDF9] rounded-2xl border ' + (isAktif ? 'border-[#E05A22]/50 shadow-sm' : 'border-[#E3DAC8] opacity-85') + ' p-4 flex flex-col justify-between gap-3">' +
+              '<div>' +
+                '<div class="flex items-center justify-between gap-2 mb-2">' +
+                  '<span class="text-xs font-mono font-bold text-[#6E655A]">' + b.id_bencana + ' · ' + b.tanggal_kejadian + '</span>' +
+                  '<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ' + (isAktif ? 'bg-[#E05A22]/15 text-[#A83810]' : 'bg-stone-100 text-stone-600') + '">' +
+                    (isAktif ? '● AKTIF' : '✓ SELESAI') +
+                  '</span>' +
+                '</div>' +
+                '<h3 class="font-display text-lg text-[#111111]">' + b.jenis + '</h3>' +
+                '<div class="flex items-center gap-2 mt-1">' +
+                  '<span class="text-xs font-bold text-[#8A3310]">' + b.wilayah + '</span>' +
+                  '<span class="text-[10px] font-bold px-2 py-0.5 rounded border ' + keparahanBadge + '">' + (b.tingkatKeparahan || 'SEDANG') + '</span>' +
+                '</div>' +
+                '<p class="text-xs text-[#6E655A] mt-2 leading-relaxed">' + (b.keterangan || '-') + '</p>' +
+              '</div>' +
+              '<div class="pt-3 border-t border-[#E3DAC8] flex items-center justify-between text-xs">' +
+                '<span class="text-[#6E655A]">Posko Terkait: <strong class="text-[#111111]">' + relatedPoskos.length + ' Posko</strong></span>' +
+                (isAktif
+                  ? '<button type="button" onclick="switchPublicView(\'donasi\')" class="text-[#E05A22] hover:underline font-bold">Lihat Kebutuhan →</button>'
+                  : '<span class="text-stone-400">Penanganan selesai</span>') +
+              '</div>' +
+            '</div>'
+          );
+        }).join('');
+      }
+
+      const poskosWithDistance = db.posko
+        .filter(function(p) { return wilFilter === 'ALL' || p.wilayah === wilFilter; })
+        .map(function(p) {
+          const dist = calculateHaversineKm(currentUserLocation.lat, currentUserLocation.lng, p.lat, p.lng);
+          return Object.assign({}, p, { jarakKm: Number(dist.toFixed(1)) });
+        })
+        .sort(function(a, b) {
+          if (a.status !== b.status) return a.status === 'Aktif' ? -1 : 1;
+          return a.jarakKm - b.jarakKm;
+        });
+
+      document.getElementById('poskoCountBadge').textContent = poskosWithDistance.length + ' Posko';
+
+      const listEl = document.getElementById('nearestPoskoList');
+      listEl.innerHTML = poskosWithDistance.map(function(p) {
+        const isAktif = p.status === 'Aktif';
+        const bencanaObj = getBencanaById(p.id_bencana);
+        const stokItems = db.stok_posko.filter(function(s) { return s.id_posko === p.id_posko; });
+        const stokSummary = stokItems.length > 0
+          ? stokItems.slice(0, 3).map(function(s) {
+              const j = getJenisById(s.id_jenis);
+              return j.nama + ': ' + s.jumlah + ' ' + j.satuan;
+            }).join(' · ')
+          : 'Belum ada stok tercatat';
+
+        const occupancyPct = p.kapasitas > 0 ? Math.min(100, Math.round((p.jumlahPengungsi / p.kapasitas) * 100)) : 0;
+
+        return (
+          '<div onclick="focusPoskoOnMap(\'' + p.id_posko + '\')" class="cursor-pointer bg-[#FFFDF9] hover:bg-orange-50/40 rounded-2xl border ' + (isAktif ? 'border-[#E3DAC8] hover:border-[#E05A22]' : 'border-[#E3DAC8] opacity-75') + ' p-3.5 shadow-sm transition">' +
+            '<div class="flex items-start justify-between gap-2">' +
+              '<div>' +
+                '<div class="flex items-center gap-1.5">' +
+                  '<span class="text-[11px] font-bold px-2 py-0.5 rounded-full ' + (isAktif ? 'bg-[#E05A22]/15 text-[#A83810]' : 'bg-stone-100 text-stone-600') + '">' + p.status + '</span>' +
+                  '<span class="text-xs font-semibold text-[#6E655A]">' + p.wilayah + '</span>' +
+                '</div>' +
+                '<h3 class="font-display text-base text-[#111111] mt-1">' + p.nama + '</h3>' +
+                '<p class="text-[11px] text-[#6E655A]">' + p.alamat + '</p>' +
+              '</div>' +
+              '<div class="text-right shrink-0">' +
+                '<span class="inline-block px-2.5 py-1 rounded-xl bg-[#F7F1E3] text-[#111111] font-extrabold text-xs border border-[#E3DAC8]">' +
+                  p.jarakKm.toFixed(1) + ' km' +
+                '</span>' +
+                '<div class="text-[10px] text-[#6E655A] mt-0.5">garis lurus</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="mt-2.5 pt-2.5 border-t border-[#E3DAC8] space-y-1.5 text-xs">' +
+              '<div class="flex items-center justify-between">' +
+                '<span class="text-[#6E655A]">Bencana: <strong class="text-[#111111]">' + bencanaObj.jenis + '</strong></span>' +
+                '<span class="text-[#111111] font-semibold">Pengungsi: ' + p.jumlahPengungsi + ' / ' + p.kapasitas + ' jiwa</span>' +
+              '</div>' +
+              '<div class="w-full bg-[#E3DAC8] rounded-full h-1.5 overflow-hidden">' +
+                '<div class="' + (occupancyPct > 100 ? 'bg-rose-600' : 'bg-[#8EC641]') + ' h-1.5 rounded-full" style="width: ' + occupancyPct + '%"></div>' +
+              '</div>' +
+              '<div class="text-[11px] text-[#6E655A] truncate">📦 ' + stokSummary + '</div>' +
+            '</div>' +
+          '</div>'
+        );
+      }).join('');
+
+      if (leafletMap && mapMarkersLayer) {
+        mapMarkersLayer.clearLayers();
+
+        const userIcon = L.divIcon({
+          className: '',
+          html: '<div class="w-4 h-4 rounded-full bg-[#111111] border-2 border-white shadow-lg"></div>',
+          iconSize: [16, 16],
+          iconAnchor: [8, 8]
+        });
+        L.marker([currentUserLocation.lat, currentUserLocation.lng], { icon: userIcon })
+          .bindPopup('<strong>Titik Acuan Lokasi Anda</strong><br><span class="text-xs text-stone-600">' + currentUserLocation.label + '</span>')
+          .addTo(mapMarkersLayer);
+
+        poskosWithDistance.forEach(function(p) {
+          const isAktif = p.status === 'Aktif';
+          const pinHtml = isAktif
+            ? '<div class="relative w-7 h-7 rounded-full bg-[#E05A22] text-white font-bold text-xs flex items-center justify-center border-2 border-white shadow-lg marker-pulse">P</div>'
+            : '<div class="w-6 h-6 rounded-full bg-stone-500 text-white font-bold text-[10px] flex items-center justify-center border-2 border-white shadow">P</div>';
+
+          const icon = L.divIcon({
+            className: '',
+            html: pinHtml,
+            iconSize: [28, 28],
+            iconAnchor: [14, 14]
+          });
+
+          const popupHtml =
+            '<div class="p-1 min-w-[210px] space-y-1.5">' +
+              '<div class="flex items-center justify-between gap-2">' +
+                '<span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded ' + (isAktif ? 'bg-orange-100 text-orange-800' : 'bg-stone-100 text-stone-600') + '">' + p.status + '</span>' +
+                '<span class="text-xs font-bold text-[#111111]">' + p.jarakKm.toFixed(1) + ' km</span>' +
+              '</div>' +
+              '<div class="font-bold text-sm text-[#111111]">' + p.nama + '</div>' +
+              '<div class="text-xs text-[#6E655A]">' + p.alamat + '</div>' +
+              '<div class="text-xs pt-1 border-t border-stone-200">' +
+                '<div>Kapasitas: <strong>' + p.jumlahPengungsi + ' / ' + p.kapasitas + ' jiwa</strong></div>' +
+                '<div>Kontak: <strong>' + (currentUser ? (p.kontak || '-') : maskPhoneNumber(p.kontak)) + '</strong></div>' +
+              '</div>' +
+            '</div>';
+
+          const marker = L.marker([p.lat, p.lng], { icon: icon }).bindPopup(popupHtml);
+          marker.poskoId = p.id_posko;
+          marker.addTo(mapMarkersLayer);
+        });
+      }
+    }
+
+    function focusPoskoOnMap(idPosko) {
+      const p = getPoskoById(idPosko);
+      if (!p || !leafletMap) return;
+      leafletMap.setView([p.lat, p.lng], 14, { animate: true });
+      mapMarkersLayer.eachLayer(function(layer) {
+        if (layer.poskoId === idPosko) layer.openPopup();
+      });
+    }
+
+    /* PORTAL DONATUR */
+    function toggleDonaturPledgeBox() {
+      const box = document.getElementById('donaturPledgeBox');
+      if (box) box.classList.toggle('hidden');
+    }
+
+    function submitDonaturPledgeForm(e) {
+      e.preventDefault();
+      const nama = document.getElementById('donaturNama').value.trim();
+      const idJenis = document.getElementById('donaturJenisId').value;
+      const jumlah = parseInt(document.getElementById('donaturJumlah').value, 10);
+      const consentChecked = document.getElementById('donaturPdpConsent').checked;
+
+      if (!consentChecked || !nama || isNaN(jumlah) || jumlah <= 0) return;
+
+      const nextNum = db.bantuan_masuk.length + 1;
+      const newId = 'BM' + String(nextNum).padStart(3, '0');
+      const today = getWibTimestamp().slice(0, 10);
+      const sg = db.stok_gudang.find(function(g) { return g.id_jenis === idJenis; });
+      const stokLama = sg ? sg.jumlah : 0;
+      if (sg) sg.jumlah = stokLama + jumlah;
+
+      const storedDonorName = maskPersonalName(nama);
+
+      db.bantuan_masuk.unshift({
+        id_bantuan: newId,
+        sumber: 'Donatur: ' + storedDonorName,
+        tanggal_masuk: today,
+        jumlah: jumlah,
+        id_jenis: idJenis,
+        id_pengguna: 'USR01'
+      });
+
+      recordAuditLog('USR01', 'bantuan_masuk ' + newId, 'stok_gudang=' + stokLama, 'jumlah=+' + jumlah + '; stok_gudang=' + (stokLama + jumlah));
+      saveDatabase();
+      document.getElementById('donaturNama').value = '';
+      document.getElementById('donaturJumlah').value = '';
+      document.getElementById('donaturPdpConsent').checked = false;
+      toggleDonaturPledgeBox();
+      refreshAllViews();
+      showToast('Terima kasih! Komitmen donasi ' + newId + ' (' + storedDonorName + ') telah dicatat.', 'success');
+    }
+
+    function renderPublicDonasi() {
+      const wilFilter = document.getElementById('filterDonasiWilayah').value;
+      const jenisFilter = document.getElementById('filterDonasiJenis').value;
+      const urgFilter = document.getElementById('filterDonasiUrgensi').value;
+      const urgWeight = { TINGGI: 3, SEDANG: 2, RENDAH: 1 };
+
+      const needsList = db.kebutuhan_logistik
+        .map(function(k) {
+          const posko = getPoskoById(k.id_posko);
+          const jenis = getJenisById(k.id_jenis);
+          const stokObj = db.stok_posko.find(function(s) { return s.id_posko === k.id_posko && s.id_jenis === k.id_jenis; });
+          const stokSaatIni = stokObj ? stokObj.jumlah : 0;
+          const kekurangan = Math.max(0, k.jumlah_dibutuhkan - stokSaatIni);
+          return {
+            id_kebutuhan: k.id_kebutuhan,
+            posko: posko,
+            jenis: jenis,
+            dibutuhkan: k.jumlah_dibutuhkan,
+            stok: stokSaatIni,
+            kekurangan: kekurangan,
+            urgensi: k.tingkatUrgensi || 'SEDANG',
+            tanggal: k.tanggal
+          };
+        })
+        .filter(function(item) {
+          if (item.posko.status !== 'Aktif' || item.kekurangan <= 0) return false;
+          const matchWil = wilFilter === 'ALL' || item.posko.wilayah === wilFilter;
+          const matchJenis = jenisFilter === 'ALL' || item.jenis.id_jenis === jenisFilter;
+          const matchUrg = urgFilter === 'ALL' || item.urgensi === urgFilter;
+          return matchWil && matchJenis && matchUrg;
+        })
+        .sort(function(a, b) {
+          const wDiff = (urgWeight[b.urgensi] || 0) - (urgWeight[a.urgensi] || 0);
+          if (wDiff !== 0) return wDiff;
+          return b.kekurangan - a.kekurangan;
+        });
+
+      const container = document.getElementById('donasiNeedsContainer');
+      if (needsList.length === 0) {
+        container.innerHTML = '<div class="col-span-full bg-[#FFFDF9] rounded-2xl border border-[#E3DAC8] p-8 text-center text-sm text-[#6E655A]">Semua kebutuhan logistik pada filter yang dipilih telah terpenuhi!</div>';
+        return;
+      }
+
+      container.innerHTML = needsList.map(function(item) {
+        const pctFulfilled = Math.min(100, Math.round((item.stok / item.dibutuhkan) * 100));
+        const urgClass = item.urgensi === 'TINGGI'
+          ? 'bg-rose-100 text-rose-800 border-rose-200'
+          : (item.urgensi === 'SEDANG' ? 'bg-amber-100 text-amber-800 border-amber-200' : 'bg-stone-100 text-stone-700 border-stone-200');
+
+        return (
+          '<div class="bg-[#FFFDF9] rounded-2xl border border-[#E3DAC8] p-5 shadow-sm flex flex-col justify-between gap-4 hover:border-[#E05A22] transition">' +
+            '<div class="space-y-2.5">' +
+              '<div class="flex items-start justify-between gap-2">' +
+                '<div>' +
+                  '<span class="text-xs font-bold text-[#8A3310]">' + item.posko.wilayah + '</span>' +
+                  '<h3 class="font-display text-lg text-[#111111]">' + item.posko.nama + '</h3>' +
+                  '<p class="text-xs text-[#6E655A]">' + item.posko.alamat + '</p>' +
+                '</div>' +
+                '<span class="text-[11px] font-extrabold px-2.5 py-1 rounded-full border ' + urgClass + '">' +
+                  'URGENSI ' + item.urgensi +
+                '</span>' +
+              '</div>' +
+
+              '<div class="p-3.5 rounded-xl bg-[#F7F1E3] border border-[#E3DAC8]">' +
+                '<div class="flex items-center justify-between mb-1.5">' +
+                  '<span class="font-bold text-sm text-[#111111]">' + item.jenis.nama + '</span>' +
+                  '<span class="text-xs font-extrabold text-[#E05A22]">Kurang ' + formatNumber(item.kekurangan) + ' ' + item.jenis.satuan + '</span>' +
+                '</div>' +
+                '<div class="w-full bg-[#E3DAC8] rounded-full h-2 overflow-hidden mb-2">' +
+                  '<div class="h-2 rounded-full" style="width: ' + pctFulfilled + '%; background: linear-gradient(90deg, #8EC641 0%, #C8DF52 100%);"></div>' +
+                '</div>' +
+                '<div class="flex justify-between text-[11px] text-[#6E655A]">' +
+                  '<span>Stok Posko: <strong class="text-[#111111]">' + formatNumber(item.stok) + ' ' + item.jenis.satuan + '</strong> (' + pctFulfilled + '%)</span>' +
+                  '<span>Target: <strong class="text-[#111111]">' + formatNumber(item.dibutuhkan) + ' ' + item.jenis.satuan + '</strong></span>' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+
+            '<div class="pt-3 border-t border-[#E3DAC8] flex flex-wrap items-center justify-between gap-2 text-xs">' +
+              '<span class="text-[#6E655A]">📞 Kontak Posko: <strong class="text-[#111111]">' + (currentUser ? (item.posko.kontak || '-') : maskPhoneNumber(item.posko.kontak)) + '</strong></span>' +
+              '<span class="text-[11px] text-[#6E655A]">Dicatat: ' + item.tanggal + '</span>' +
+            '</div>' +
+          '</div>'
+        );
+      }).join('');
+    }
+
+    /* BPBD WORKSPACE */
+    function switchBpbdTab(tabName) {
+      if (!currentUser || currentUser.peran !== 'BPBD') return;
+      ['laporan', 'distribusi', 'bantuan', 'bencana', 'audit'].forEach(function(t) {
+        const panel = document.getElementById('bpbd-panel-' + t);
+        const btn = document.getElementById('bpbd-tab-' + t);
+        if (panel) panel.classList.add('hidden');
+        if (btn) {
+          btn.classList.remove('border-[#E05A22]', 'text-white', 'font-bold');
+          btn.classList.add('border-transparent', 'text-stone-400', 'font-semibold');
+        }
+      });
+
+      const activePanel = document.getElementById('bpbd-panel-' + tabName);
+      const activeBtn = document.getElementById('bpbd-tab-' + tabName);
+      if (activePanel) activePanel.classList.remove('hidden');
+      if (activeBtn) {
+        activeBtn.classList.add('border-[#E05A22]', 'text-white', 'font-bold');
+        activeBtn.classList.remove('border-transparent', 'text-stone-400', 'font-semibold');
+      }
+
+      if (tabName === 'laporan') renderBpbdChartsAndTable();
+      if (tabName === 'distribusi') {
+        updateDistHint();
+        renderPriorityCalculation();
+        renderBpbdDistribusiTable();
+      }
+      if (tabName === 'bantuan') renderBpbdBantuanMasukTable();
+      if (tabName === 'bencana') renderBpbdBencanaTable();
+      if (tabName === 'audit') renderAuditTable();
+    }
+
+    function renderBpbdWorkspace() {
+      if (!currentUser || currentUser.peran !== 'BPBD') return;
+      updateBpbdKpis();
+      renderBpbdChartsAndTable();
+      updateDistHint();
+      renderPriorityCalculation();
+      renderBpbdDistribusiTable();
+      renderBpbdBantuanMasukTable();
+      renderBpbdBencanaTable();
+      renderAuditTable();
+    }
+
+    function updateBpbdKpis() {
+      const totalMasuk = db.bantuan_masuk.reduce(function(s, b) { return s + Number(b.jumlah); }, 0);
+      const totalKeluar = db.distribusi
+        .filter(function(d) { return d.status === 'Dikirim' || d.status === 'Diterima'; })
+        .reduce(function(s, d) { return s + Number(d.jumlah); }, 0);
+      const totalGudang = db.stok_gudang.reduce(function(s, g) { return s + Number(g.jumlah); }, 0);
+      const countDikirim = db.distribusi.filter(function(d) { return d.status === 'Dikirim'; }).length;
+      const countRencana = db.distribusi.filter(function(d) { return d.status === 'Direncanakan'; }).length;
+      const activeBencana = db.bencana.filter(function(b) { return b.status === 'Aktif'; });
+
+      document.getElementById('kpiTotalMasuk').textContent = formatNumber(totalMasuk);
+      document.getElementById('kpiCountMasuk').textContent = db.bantuan_masuk.length + ' transaksi tercatat';
+      document.getElementById('kpiTotalKeluar').textContent = formatNumber(totalKeluar);
+      document.getElementById('kpiCountDist').textContent = db.distribusi.length + ' distribusi';
+      document.getElementById('kpiStokGudang').textContent = formatNumber(totalGudang);
+      document.getElementById('kpiStatusDist').textContent = countDikirim + ' / ' + countRencana;
+      document.getElementById('kpiBencanaAktif').textContent = activeBencana.length;
+      document.getElementById('kpiBencanaCodes').textContent = activeBencana.map(function(b) { return b.id_bencana; }).join(', ') || '-';
+    }
+
+    function renderBpbdChartsAndTable() {
+      const start = document.getElementById('reportDateStart').value || '2026-01-01';
+      const end = document.getElementById('reportDateEnd').value || '2026-12-31';
+      const poskoFilter = document.getElementById('reportPoskoFilter').value || 'ALL';
+
+      const tbody = document.getElementById('rekapStokTableBody');
+      tbody.innerHTML = db.jenis_logistik.map(function(j) {
+        const masuk = db.bantuan_masuk
+          .filter(function(m) { return m.id_jenis === j.id_jenis; })
+          .reduce(function(s, m) { return s + Number(m.jumlah); }, 0);
+        const keluar = db.distribusi
+          .filter(function(d) { return d.id_jenis === j.id_jenis && (d.status === 'Dikirim' || d.status === 'Diterima'); })
+          .reduce(function(s, d) { return s + Number(d.jumlah); }, 0);
+        const sg = db.stok_gudang.find(function(g) { return g.id_jenis === j.id_jenis; });
+        const stokTercatat = sg ? sg.jumlah : 0;
+        const isLow = stokTercatat < 400;
+
+        return (
+          '<tr class="hover:bg-[#F7F1E3]/60">' +
+            '<td class="px-4 py-3 font-mono text-xs text-[#6E655A]">' + j.id_jenis + '</td>' +
+            '<td class="px-4 py-3 font-bold text-[#111111]">' + j.nama + '</td>' +
+            '<td class="px-4 py-3 text-[#6E655A]">' + j.satuan + '</td>' +
+            '<td class="px-4 py-3 text-right font-semibold text-[#111111]">' + formatNumber(masuk) + '</td>' +
+            '<td class="px-4 py-3 text-right font-semibold text-[#E05A22]">' + formatNumber(keluar) + '</td>' +
+            '<td class="px-4 py-3 text-right font-extrabold text-emerald-700">' + formatNumber(stokTercatat) + '</td>' +
+            '<td class="px-4 py-3 text-center">' +
+              '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ' + (isLow ? 'bg-amber-100 text-amber-800' : 'bg-[#9CD14A]/25 text-[#2D4A08]') + '">' +
+                (isLow ? 'Menipis (<400)' : 'Aman') +
+              '</span>' +
+            '</td>' +
+          '</tr>'
+        );
+      }).join('');
+
+      if (typeof Chart === 'undefined') return;
+      bpbdCharts.forEach(function(c) { c.destroy(); });
+      bpbdCharts = [];
+
+      const labelsJenis = db.jenis_logistik.map(function(j) { return j.nama; });
+      const dataMasuk = db.jenis_logistik.map(function(j) {
+        return db.bantuan_masuk
+          .filter(function(m) { return m.id_jenis === j.id_jenis && m.tanggal_masuk >= start && m.tanggal_masuk <= end; })
+          .reduce(function(s, m) { return s + Number(m.jumlah); }, 0);
+      });
+      const dataKeluar = db.jenis_logistik.map(function(j) {
+        return db.distribusi
+          .filter(function(d) {
+            return d.id_jenis === j.id_jenis &&
+                   (d.status === 'Dikirim' || d.status === 'Diterima') &&
+                   d.tanggal_kirim >= start && d.tanggal_kirim <= end &&
+                   (poskoFilter === 'ALL' || d.id_posko === poskoFilter);
+          })
+          .reduce(function(s, d) { return s + Number(d.jumlah); }, 0);
+      });
+      const dataStok = db.jenis_logistik.map(function(j) {
+        const sg = db.stok_gudang.find(function(g) { return g.id_jenis === j.id_jenis; });
+        return sg ? sg.jumlah : 0;
+      });
+
+      const mkChart = function(id, cfg) {
+        const canvas = document.getElementById(id);
+        if (!canvas) return;
+        bpbdCharts.push(new Chart(canvas, cfg));
+      };
+
+      mkChart('chart1', {
+        type: 'bar',
+        data: {
+          labels: labelsJenis,
+          datasets: [
+            { label: 'Masuk', data: dataMasuk, backgroundColor: '#111111', borderRadius: 4 },
+            { label: 'Keluar', data: dataKeluar, backgroundColor: '#E05A22', borderRadius: 4 },
+            { label: 'Stok Gudang', data: dataStok, backgroundColor: '#8EC641', borderRadius: 4 }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+      });
+
+      const months = ['2026-08', '2026-09', '2026-10'];
+      const monthLabels = ['Agu 2026', 'Sep 2026', 'Okt 2026'];
+      const bmMonthly = months.map(function(m) {
+        return db.bantuan_masuk.filter(function(x) { return x.tanggal_masuk.startsWith(m); }).reduce(function(s, x) { return s + x.jumlah; }, 0);
+      });
+      const distMonthly = months.map(function(m) {
+        return db.distribusi.filter(function(x) { return x.tanggal_kirim.startsWith(m); }).reduce(function(s, x) { return s + x.jumlah; }, 0);
+      });
+      mkChart('chart2', {
+        type: 'line',
+        data: {
+          labels: monthLabels,
+          datasets: [
+            { label: 'Bantuan Masuk', data: bmMonthly, borderColor: '#111111', backgroundColor: '#111111', tension: 0.3 },
+            { label: 'Distribusi', data: distMonthly, borderColor: '#E05A22', backgroundColor: '#E05A22', tension: 0.3 }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+      });
+
+      const selPoskoC3 = document.getElementById('chart3PoskoSelect').value || 'ALL';
+      const activePoskoIds = db.posko.filter(function(p) { return p.status === 'Aktif'; }).map(function(p) { return p.id_posko; });
+      const targetPoskoIds = selPoskoC3 === 'ALL' ? activePoskoIds : [selPoskoC3];
+
+      const kebC3 = db.jenis_logistik.map(function(j) {
+        return db.kebutuhan_logistik
+          .filter(function(k) { return targetPoskoIds.includes(k.id_posko) && k.id_jenis === j.id_jenis; })
+          .reduce(function(s, k) { return s + k.jumlah_dibutuhkan; }, 0);
+      });
+      const stokC3 = db.jenis_logistik.map(function(j) {
+        return db.stok_posko
+          .filter(function(sp) { return targetPoskoIds.includes(sp.id_posko) && sp.id_jenis === j.id_jenis; })
+          .reduce(function(s, sp) { return s + sp.jumlah; }, 0);
+      });
+      mkChart('chart3', {
+        type: 'bar',
+        data: {
+          labels: labelsJenis,
+          datasets: [
+            { label: 'Dibutuhkan', data: kebC3, backgroundColor: '#E05A22', borderRadius: 4 },
+            { label: 'Stok Posko', data: stokC3, backgroundColor: '#8EC641', borderRadius: 4 }
+          ]
+        },
+        options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+      });
+
+      const activePoskos = db.posko.filter(function(p) { return p.status === 'Aktif'; });
+      const kurangPerPosko = activePoskos.map(function(p) {
+        const totalKurang = db.kebutuhan_logistik
+          .filter(function(k) { return k.id_posko === p.id_posko; })
+          .reduce(function(sum, k) {
+            const sp = db.stok_posko.find(function(s) { return s.id_posko === p.id_posko && s.id_jenis === k.id_jenis; });
+            return sum + Math.max(0, k.jumlah_dibutuhkan - (sp ? sp.jumlah : 0));
+          }, 0);
+        return { nama: p.nama, kurang: totalKurang };
+      }).sort(function(a, b) { return b.kurang - a.kurang; });
+
+      mkChart('chart4', {
+        type: 'bar',
+        data: {
+          labels: kurangPerPosko.map(function(x) { return x.nama; }),
+          datasets: [{ label: 'Total Kekurangan', data: kurangPerPosko.map(function(x) { return x.kurang; }), backgroundColor: '#E05A22', borderRadius: 6 }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+      });
+
+      const bncLabels = db.bencana.map(function(b) { return b.jenis + ' (' + b.id_bencana + ')'; });
+      const bncTotals = db.bencana.map(function(b) {
+        return db.distribusi
+          .filter(function(d) { return d.id_bencana === b.id_bencana && d.status === 'Diterima'; })
+          .reduce(function(s, d) { return s + Number(d.jumlah_diterima || 0); }, 0);
+      });
+      mkChart('chart5', {
+        type: 'bar',
+        data: {
+          labels: bncLabels,
+          datasets: [{ label: 'Diterima', data: bncTotals, backgroundColor: '#111111', borderRadius: 4 }]
+        },
+        options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+      });
+
+      const stDiterima = db.distribusi.filter(function(d) { return d.status === 'Diterima'; }).length;
+      const stDikirim = db.distribusi.filter(function(d) { return d.status === 'Dikirim'; }).length;
+      const stRencana = db.distribusi.filter(function(d) { return d.status === 'Direncanakan'; }).length;
+      mkChart('chart6', {
+        type: 'doughnut',
+        data: {
+          labels: ['Diterima (' + stDiterima + ')', 'Dikirim (' + stDikirim + ')', 'Direncanakan (' + stRencana + ')'],
+          datasets: [{ data: [stDiterima, stDikirim, stRencana], backgroundColor: ['#8EC641', '#E05A22', '#A8A29E'] }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+      });
+    }
+
+    /* DISTRIBUSI & PRIORITAS */
+    function updateDistHint() {
+      const idPosko = document.getElementById('distPoskoId').value;
+      const idJenis = document.getElementById('distJenisId').value;
+      const jenis = getJenisById(idJenis);
+      const sg = db.stok_gudang.find(function(g) { return g.id_jenis === idJenis; });
+      const stokGudang = sg ? sg.jumlah : 0;
+
+      const keb = db.kebutuhan_logistik.find(function(k) { return k.id_posko === idPosko && k.id_jenis === idJenis; });
+      const sp = db.stok_posko.find(function(s) { return s.id_posko === idPosko && s.id_jenis === idJenis; });
+      const kurang = keb ? Math.max(0, keb.jumlah_dibutuhkan - (sp ? sp.jumlah : 0)) : 0;
+
+      document.getElementById('hintStokGudang').textContent = formatNumber(stokGudang) + ' ' + jenis.satuan;
+      document.getElementById('hintKekuranganPosko').textContent = formatNumber(kurang) + ' ' + jenis.satuan;
+    }
+
+    function submitDistribusiForm(e) {
+      e.preventDefault();
+      if (!currentUser || currentUser.peran !== 'BPBD') return;
+      const actorUser = currentUser;
+
+      const idPosko = document.getElementById('distPoskoId').value;
+      const idJenis = document.getElementById('distJenisId').value;
+      const jumlah = parseInt(document.getElementById('distJumlah').value, 10);
+      const tanggal = document.getElementById('distTanggal').value;
+      const catatan = document.getElementById('distCatatan').value.trim() || null;
+
+      const sg = db.stok_gudang.find(function(g) { return g.id_jenis === idJenis; });
+      const stokTersedia = sg ? sg.jumlah : 0;
+
+      if (isNaN(jumlah) || jumlah <= 0) return;
+      if (jumlah > stokTersedia) {
+        showToast('Jumlah distribusi (' + jumlah + ') melebihi stok gudang tersedia (' + stokTersedia + ').', 'error');
+        document.getElementById('priorityJenisSelect').value = idJenis;
+        renderPriorityCalculation();
+        return;
+      }
+
+      const posko = getPoskoById(idPosko);
+      const nextNum = db.distribusi.length + 1;
+      const newId = 'DST' + String(nextNum).padStart(3, '0');
+
+      const stokLama = sg.jumlah;
+      sg.jumlah = stokLama - jumlah;
+
+      db.distribusi.unshift({
+        id_distribusi: newId,
+        id_bencana: posko.id_bencana,
+        id_posko: idPosko,
+        id_jenis: idJenis,
+        id_pengguna: actorUser.id_pengguna,
+        jumlah: jumlah,
+        tanggal_kirim: tanggal,
+        status: 'Dikirim',
+        jumlah_diterima: null,
+        tanggal_terima: null,
+        catatan: catatan
+      });
+
+      recordAuditLog(actorUser.id_pengguna, 'distribusi ' + newId, 'stok_gudang=' + stokLama, 'status=Dikirim; jumlah=' + jumlah + '; stok_gudang=' + sg.jumlah);
+      saveDatabase();
+      document.getElementById('distJumlah').value = '';
+      document.getElementById('distCatatan').value = '';
+      refreshAllViews();
+      showToast('Distribusi ' + newId + ' ke ' + posko.nama + ' berhasil dicatat.', 'success');
+    }
+
+    function renderPriorityCalculation() {
+      const idJenis = document.getElementById('priorityJenisSelect').value;
+      const jenis = getJenisById(idJenis);
+      const sg = db.stok_gudang.find(function(g) { return g.id_jenis === idJenis; });
+      const stokGudang = sg ? sg.jumlah : 0;
+
+      const activePoskos = db.posko.filter(function(p) { return p.status === 'Aktif'; });
+      const maxPengungsi = Math.max.apply(null, activePoskos.map(function(p) { return p.jumlahPengungsi || 1; }).concat([1]));
+      const urgMap = { TINGGI: 3, SEDANG: 2, RENDAH: 1 };
+
+      let totalPermintaan = 0;
+      const rows = activePoskos.map(function(p) {
+        const keb = db.kebutuhan_logistik.find(function(k) { return k.id_posko === p.id_posko && k.id_jenis === idJenis; });
+        const sp = db.stok_posko.find(function(s) { return s.id_posko === p.id_posko && s.id_jenis === idJenis; });
+
+        const dibutuhkan = keb ? keb.jumlah_dibutuhkan : 0;
+        const stokPosko = sp ? sp.jumlah : 0;
+        const kurang = Math.max(0, dibutuhkan - stokPosko);
+        totalPermintaan += kurang;
+
+        const urgensi = keb ? (keb.tingkatUrgensi || 'SEDANG') : 'RENDAH';
+        const U = (urgMap[urgensi] || 1) / 3;
+        const K = dibutuhkan > 0 ? (kurang / dibutuhkan) : 0;
+        const P = (p.jumlahPengungsi || 0) / maxPengungsi;
+        const skor = (0.4 * U) + (0.4 * K) + (0.2 * P);
+
+        return { posko: p, urgensi: urgensi, kurang: kurang, pengungsi: p.jumlahPengungsi || 0, skor: skor };
+      }).sort(function(a, b) { return b.skor - a.skor; });
+
+      const banner = document.getElementById('priorityAlertBanner');
+      if (totalPermintaan > stokGudang) {
+        banner.className = 'p-3 rounded-xl text-xs font-medium bg-amber-50 border border-amber-200 text-amber-900';
+        banner.innerHTML = '⚠️ <strong>Stok Gudang Terbatas:</strong> Total kekurangan seluruh posko untuk <strong>' + jenis.nama + '</strong> adalah <strong>' + formatNumber(totalPermintaan) + ' ' + jenis.satuan + '</strong>, sedangkan stok gudang <strong>' + formatNumber(stokGudang) + ' ' + jenis.satuan + '</strong>.';
+      } else {
+        banner.className = 'p-3 rounded-xl text-xs font-medium bg-[#9CD14A]/20 border border-[#9CD14A]/40 text-[#2D4A08]';
+        banner.innerHTML = '✓ <strong>Stok Gudang Mencukupi:</strong> Stok gudang <strong>' + jenis.nama + ' (' + formatNumber(stokGudang) + ' ' + jenis.satuan + ')</strong> mencukupi seluruh permintaan posko.';
+      }
+
+      let sisaStok = stokGudang;
+      const tbody = document.getElementById('priorityTableBody');
+      tbody.innerHTML = rows.map(function(r, idx) {
+        const saranAlokasi = Math.min(r.kurang, sisaStok);
+        sisaStok = Math.max(0, sisaStok - saranAlokasi);
+
+        return (
+          '<tr class="hover:bg-[#F7F1E3]/60">' +
+            '<td class="px-3 py-2.5 font-extrabold text-[#111111]">#' + (idx + 1) + '</td>' +
+            '<td class="px-3 py-2.5 font-bold text-[#111111]">' + r.posko.nama + '</td>' +
+            '<td class="px-3 py-2.5 text-center"><span class="px-2 py-0.5 rounded text-[10px] font-bold bg-[#F7F1E3]">' + r.urgensi + '</span></td>' +
+            '<td class="px-3 py-2.5 text-right font-semibold text-[#E05A22]">' + formatNumber(r.kurang) + '</td>' +
+            '<td class="px-3 py-2.5 text-right text-[#6E655A]">' + formatNumber(r.pengungsi) + '</td>' +
+            '<td class="px-3 py-2.5 text-right font-mono font-bold text-[#111111]">' + r.skor.toFixed(3) + '</td>' +
+            '<td class="px-3 py-2.5 text-right font-extrabold text-emerald-700">' + formatNumber(saranAlokasi) + ' ' + jenis.satuan + '</td>' +
+            '<td class="px-3 py-2.5 text-center">' +
+              '<button type="button" onclick="applyPriorityToForm(\'' + r.posko.id_posko + '\', \'' + idJenis + '\', ' + saranAlokasi + ')" class="px-2.5 py-1 rounded-lg bg-[#111111] hover:bg-stone-800 text-white text-[11px] font-semibold transition">Pilih</button>' +
+            '</td>' +
+          '</tr>'
+        );
+      }).join('');
+    }
+
+    function applyPriorityToForm(idPosko, idJenis, jumlah) {
+      document.getElementById('distPoskoId').value = idPosko;
+      document.getElementById('distJenisId').value = idJenis;
+      if (jumlah > 0) document.getElementById('distJumlah').value = jumlah;
+      updateDistHint();
+      showToast('Rekomendasi alokasi diisikan ke formulir distribusi.', 'info');
+    }
+
+    function renderBpbdDistribusiTable() {
+      const tbody = document.getElementById('bpbdDistribusiTableBody');
+      tbody.innerHTML = db.distribusi.map(function(d) {
+        const posko = getPoskoById(d.id_posko);
+        const jenis = getJenisById(d.id_jenis);
+        const badgeCls = d.status === 'Diterima'
+          ? 'bg-[#9CD14A]/25 text-[#2D4A08]'
+          : (d.status === 'Dikirim' ? 'bg-amber-100 text-amber-800' : 'bg-stone-100 text-stone-700');
+
+        return (
+          '<tr class="hover:bg-[#F7F1E3]/60">' +
+            '<td class="px-4 py-2.5 font-mono text-xs font-bold text-[#6E655A]">' + d.id_distribusi + '</td>' +
+            '<td class="px-4 py-2.5 text-xs text-[#6E655A]">' + d.tanggal_kirim + '</td>' +
+            '<td class="px-4 py-2.5 font-semibold text-[#111111]">' + posko.nama + '</td>' +
+            '<td class="px-4 py-2.5 text-[#111111]">' + jenis.nama + '</td>' +
+            '<td class="px-4 py-2.5 text-right font-bold">' + formatNumber(d.jumlah) + ' ' + jenis.satuan + '</td>' +
+            '<td class="px-4 py-2.5 text-right text-[#6E655A]">' + (d.jumlah_diterima !== null ? formatNumber(d.jumlah_diterima) + ' ' + jenis.satuan : '-') + '</td>' +
+            '<td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded-full text-[11px] font-bold ' + badgeCls + '">' + d.status + '</span></td>' +
+            '<td class="px-4 py-2.5 text-xs text-[#6E655A]">' + (d.catatan || '-') + '</td>' +
+          '</tr>'
+        );
+      }).join('');
+    }
+
+    /* BANTUAN MASUK, DATA BENCANA, & LOG AUDIT */
+    function submitBantuanMasukForm(e) {
+      e.preventDefault();
+      if (!currentUser || currentUser.peran !== 'BPBD') return;
+      const actorUser = currentUser;
+
+      const sumber = document.getElementById('bmSumber').value.trim();
+      const idJenis = document.getElementById('bmJenisId').value;
+      const jumlah = parseInt(document.getElementById('bmJumlah').value, 10);
+      const tanggal = document.getElementById('bmTanggal').value;
+
+      if (!sumber || isNaN(jumlah) || jumlah <= 0) return;
+
+      const nextNum = db.bantuan_masuk.length + 1;
+      const newId = 'BM' + String(nextNum).padStart(3, '0');
+      const sg = db.stok_gudang.find(function(g) { return g.id_jenis === idJenis; });
+      const stokLama = sg ? sg.jumlah : 0;
+      if (sg) sg.jumlah = stokLama + jumlah;
+
+      db.bantuan_masuk.unshift({
+        id_bantuan: newId,
+        sumber: maskPersonalName(sumber),
+        tanggal_masuk: tanggal,
+        jumlah: jumlah,
+        id_jenis: idJenis,
+        id_pengguna: actorUser.id_pengguna
+      });
+
+      recordAuditLog(actorUser.id_pengguna, 'bantuan_masuk ' + newId, 'stok_gudang=' + stokLama, 'jumlah=+' + jumlah + '; stok_gudang=' + (stokLama + jumlah));
+      saveDatabase();
+      document.getElementById('bmSumber').value = '';
+      document.getElementById('bmJumlah').value = '';
+      refreshAllViews();
+      showToast('Bantuan masuk ' + newId + ' disimpan & stok gudang bertambah!', 'success');
+    }
+
+    function renderBpbdBantuanMasukTable() {
+      document.getElementById('bmTotalBadge').textContent = db.bantuan_masuk.length + ' Catatan';
+      const tbody = document.getElementById('bpbdBantuanMasukBody');
+      tbody.innerHTML = db.bantuan_masuk.map(function(m) {
+        const jenis = getJenisById(m.id_jenis);
+        const usr = getPenggunaById(m.id_pengguna);
+        return (
+          '<tr class="hover:bg-[#F7F1E3]/60">' +
+            '<td class="px-4 py-2.5 font-mono text-xs font-bold text-[#6E655A]">' + m.id_bantuan + '</td>' +
+            '<td class="px-4 py-2.5 text-xs text-[#6E655A]">' + m.tanggal_masuk + '</td>' +
+            '<td class="px-4 py-2.5 font-semibold text-[#111111]">' + maskPersonalName(m.sumber) + '</td>' +
+            '<td class="px-4 py-2.5 text-[#111111]">' + jenis.nama + '</td>' +
+            '<td class="px-4 py-2.5 text-right font-bold text-emerald-700">+' + formatNumber(m.jumlah) + ' ' + jenis.satuan + '</td>' +
+            '<td class="px-4 py-2.5 font-mono text-xs text-[#6E655A]">' + usr.nama_pengguna + '</td>' +
+          '</tr>'
+        );
+      }).join('');
+    }
+
+    function submitBencanaForm(e) {
+      e.preventDefault();
+      if (!currentUser || currentUser.peran !== 'BPBD') return;
+      const actorUser = currentUser;
+
+      const jenis = document.getElementById('bncJenis').value;
+      const wilayah = document.getElementById('bncWilayah').value;
+      const tanggal = document.getElementById('bncTanggal').value;
+      const tingkatKeparahan = document.getElementById('bncKeparahan').value;
+      const keterangan = document.getElementById('bncKeterangan').value.trim();
+
+      const nextNum = db.bencana.length + 1;
+      const newId = 'BNC' + String(nextNum).padStart(2, '0');
+
+      db.bencana.unshift({
+        id_bencana: newId,
+        jenis: jenis,
+        tanggal_kejadian: tanggal,
+        wilayah: wilayah,
+        status: 'Aktif',
+        tingkatKeparahan: tingkatKeparahan,
+        keterangan: keterangan
+      });
+
+      recordAuditLog(actorUser.id_pengguna, 'bencana ' + newId, '-', 'jenis=' + jenis + '; wilayah=' + wilayah + '; status=Aktif');
+      saveDatabase();
+      document.getElementById('bncKeterangan').value = '';
+      refreshAllViews();
+      showToast('Kejadian bencana ' + newId + ' berhasil ditambahkan.', 'success');
+    }
+
+    function toggleBencanaStatus(idBencana) {
+      if (!currentUser || currentUser.peran !== 'BPBD') return;
+      const actorUser = currentUser;
+      const b = getBencanaById(idBencana);
+      const oldStatus = b.status;
+      b.status = oldStatus === 'Aktif' ? 'Selesai' : 'Aktif';
+      recordAuditLog(actorUser.id_pengguna, 'bencana ' + idBencana, 'status=' + oldStatus, 'status=' + b.status);
+      saveDatabase();
+      refreshAllViews();
+      showToast('Status ' + idBencana + ' diubah menjadi ' + b.status + '.', 'info');
+    }
+
+    function renderBpbdBencanaTable() {
+      const tbody = document.getElementById('bpbdBencanaTableBody');
+      tbody.innerHTML = db.bencana.map(function(b) {
+        const isAktif = b.status === 'Aktif';
+        return (
+          '<tr class="hover:bg-[#F7F1E3]/60">' +
+            '<td class="px-4 py-3 font-mono text-xs font-bold text-[#6E655A]">' + b.id_bencana + '</td>' +
+            '<td class="px-4 py-3 font-bold text-[#111111]">' + b.jenis + '</td>' +
+            '<td class="px-4 py-3 text-[#111111]">' + b.wilayah + '</td>' +
+            '<td class="px-4 py-3 text-xs text-[#6E655A]">' + b.tanggal_kejadian + '</td>' +
+            '<td class="px-4 py-3 text-xs font-bold">' + (b.tingkatKeparahan || 'SEDANG') + '</td>' +
+            '<td class="px-4 py-3">' +
+              '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ' + (isAktif ? 'bg-[#E05A22]/15 text-[#A83810]' : 'bg-stone-100 text-stone-600') + '">' +
+                b.status +
+              '</span>' +
+            '</td>' +
+            '<td class="px-4 py-3 text-center">' +
+              '<button type="button" onclick="toggleBencanaStatus(\'' + b.id_bencana + '\')" class="px-3 py-1 rounded-lg border border-[#E3DAC8] hover:bg-[#F7F1E3] text-xs font-semibold transition">' +
+                'Set ' + (isAktif ? 'Selesai' : 'Aktif') +
+              '</button>' +
+            '</td>' +
+          '</tr>'
+        );
+      }).join('');
+    }
+
+    function renderAuditTable() {
+      document.getElementById('auditCountBadge').textContent = db.log_audit.length + ' Entri';
+      const tbody = document.getElementById('auditTableBody');
+      tbody.innerHTML = db.log_audit.map(function(l) {
+        const usr = getPenggunaById(l.id_pengguna);
+        return (
+          '<tr class="hover:bg-[#F7F1E3]/60">' +
+            '<td class="px-4 py-2.5 text-[#6E655A]">LOG-' + String(l.id_log).padStart(4, '0') + '</td>' +
+            '<td class="px-4 py-2.5 text-[#6E655A]">' + l.waktu + '</td>' +
+            '<td class="px-4 py-2.5 font-bold text-[#8A3310]">' + usr.nama_pengguna + '</td>' +
+            '<td class="px-4 py-2.5 text-[#111111]">' + l.data_terkait + '</td>' +
+            '<td class="px-4 py-2.5 text-rose-700">' + (l.nilai_sebelum || '-') + '</td>' +
+            '<td class="px-4 py-2.5 text-emerald-700">' + (l.nilai_sesudah || '-') + '</td>' +
+          '</tr>'
+        );
+      }).join('');
+    }
+
+    /* POSKO WORKSPACE */
+    function renderPoskoWorkspace() {
+      if (!currentUser || currentUser.peran !== 'POSKO') return;
+      const posko = getPoskoById(currentUser.id_posko);
+
+      const officerInfoEl = document.getElementById('poskoBoundOfficerInfo');
+      if (officerInfoEl) officerInfoEl.textContent = currentUser.nama_pengguna + ' → ' + posko.nama + ' (' + posko.id_posko + ')';
+
+      document.getElementById('poskoHeaderCode').textContent = posko.id_posko;
+      document.getElementById('poskoHeaderName').textContent = posko.nama;
+      document.getElementById('poskoHeaderAddress').textContent = posko.alamat + ' · ' + posko.wilayah;
+
+      document.getElementById('editPoskoKapasitas').value = posko.kapasitas || 300;
+      document.getElementById('editPoskoPengungsi').value = posko.jumlahPengungsi || 0;
+      document.getElementById('editPoskoStatus').value = posko.status;
+      document.getElementById('editPoskoKontak').value = posko.kontak || '';
+
+      const warnEl = document.getElementById('poskoOvercapacityWarning');
+      if ((posko.jumlahPengungsi || 0) > (posko.kapasitas || 0)) {
+        warnEl.classList.remove('hidden');
+      } else {
+        warnEl.classList.add('hidden');
+      }
+
+      const incoming = db.distribusi.filter(function(d) {
+        return d.id_posko === posko.id_posko && d.status === 'Dikirim';
+      });
+      document.getElementById('poskoIncomingCount').textContent = incoming.length + ' Pengiriman';
+
+      const incomingContainer = document.getElementById('poskoIncomingList');
+      if (incoming.length === 0) {
+        incomingContainer.innerHTML = '<div class="p-4 rounded-xl bg-[#F7F1E3] border border-[#E3DAC8] text-xs text-[#6E655A] text-center">Tidak ada pengiriman logistik yang menunggu konfirmasi pada posko ini.</div>';
+      } else {
+        incomingContainer.innerHTML = incoming.map(function(d) {
+          const jenis = getJenisById(d.id_jenis);
+          return (
+            '<div class="p-4 rounded-xl border border-[#E05A22]/40 bg-[#F7F1E3] space-y-3">' +
+              '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                '<div>' +
+                  '<span class="font-mono text-xs font-bold text-[#E05A22]">' + d.id_distribusi + ' · Dikirim ' + d.tanggal_kirim + '</span>' +
+                  '<h3 class="font-bold text-sm text-[#111111]">' + jenis.nama + ' — ' + formatNumber(d.jumlah) + ' ' + jenis.satuan + '</h3>' +
+                '</div>' +
+                '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">DALAM PENGIRIMAN</span>' +
+              '</div>' +
+              '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">' +
+                '<div class="sm:col-span-4">' +
+                  '<label class="block text-[11px] font-bold text-[#6E655A] mb-1">Jumlah Diterima (' + jenis.satuan + ')</label>' +
+                  '<input type="number" id="recv-qty-' + d.id_distribusi + '" min="0" max="' + d.jumlah + '" value="' + d.jumlah + '" class="w-full rounded-xl border border-[#E3DAC8] bg-white px-3 py-2 text-sm font-bold">' +
+                '</div>' +
+                '<div class="sm:col-span-5">' +
+                  '<label class="block text-[11px] font-bold text-[#6E655A] mb-1">Catatan (Wajib jika selisih)</label>' +
+                  '<input type="text" id="recv-note-' + d.id_distribusi + '" placeholder="Contoh: Diterima lengkap" class="w-full rounded-xl border border-[#E3DAC8] bg-white px-3 py-2 text-xs sm:text-sm">' +
+                '</div>' +
+                '<div class="sm:col-span-3">' +
+                  '<button type="button" onclick="confirmDistribusiReceived(\'' + d.id_distribusi + '\')" class="w-full py-2.5 px-3 rounded-xl bg-[#111111] hover:bg-stone-800 text-white font-bold text-xs sm:text-sm transition">' +
+                    '✓ Konfirmasi Terima' +
+                  '</button>' +
+                '</div>' +
+              '</div>' +
+            '</div>'
+          );
+        }).join('');
+      }
+
+      const stokBody = document.getElementById('poskoStokTableBody');
+      stokBody.innerHTML = db.jenis_logistik.map(function(j) {
+        const keb = db.kebutuhan_logistik.find(function(k) { return k.id_posko === posko.id_posko && k.id_jenis === j.id_jenis; });
+        const sp = db.stok_posko.find(function(s) { return s.id_posko === posko.id_posko && s.id_jenis === j.id_jenis; });
+        const dibutuhkan = keb ? keb.jumlah_dibutuhkan : 0;
+        const stokAktual = sp ? sp.jumlah : 0;
+        const kurang = Math.max(0, dibutuhkan - stokAktual);
+        const urg = keb ? (keb.tingkatUrgensi || 'SEDANG') : '-';
+
+        return (
+          '<tr class="hover:bg-[#F7F1E3]/60">' +
+            '<td class="px-4 py-3 font-bold text-[#111111]">' + j.nama + ' <span class="text-xs font-normal text-[#6E655A]">(' + j.satuan + ')</span></td>' +
+            '<td class="px-4 py-3 text-right text-[#111111] font-semibold">' + formatNumber(dibutuhkan) + '</td>' +
+            '<td class="px-4 py-3 text-right font-extrabold text-emerald-700">' + formatNumber(stokAktual) + '</td>' +
+            '<td class="px-4 py-3 text-right font-bold ' + (kurang > 0 ? 'text-[#E05A22]' : 'text-stone-400') + '">' + formatNumber(kurang) + '</td>' +
+            '<td class="px-4 py-3 text-xs font-bold">' + urg + '</td>' +
+            '<td class="px-4 py-3">' +
+              '<div class="flex items-center justify-center gap-1.5">' +
+                '<input type="number" id="stok-input-' + j.id_jenis + '" min="0" value="' + stokAktual + '" class="w-20 rounded-lg border border-[#E3DAC8] bg-white px-2 py-1 text-right text-xs font-bold">' +
+                '<button type="button" onclick="updateStokPoskoFisik(\'' + j.id_jenis + '\')" class="px-2.5 py-1 rounded-lg bg-[#111111] hover:bg-stone-800 text-white text-xs font-semibold transition">Simpan</button>' +
+              '</div>' +
+            '</td>' +
+          '</tr>'
+        );
+      }).join('');
+    }
+
+    function confirmDistribusiReceived(idDistribusi) {
+      if (!currentUser || currentUser.peran !== 'POSKO') return;
+      const actorUser = currentUser;
+      const dist = db.distribusi.find(function(d) { return d.id_distribusi === idDistribusi; });
+      if (!dist || dist.status !== 'Dikirim' || dist.id_posko !== actorUser.id_posko) return;
+
+      const qtyInput = parseInt(document.getElementById('recv-qty-' + idDistribusi).value, 10);
+      const noteInput = document.getElementById('recv-note-' + idDistribusi).value.trim();
+
+      if (isNaN(qtyInput) || qtyInput < 0 || qtyInput > dist.jumlah) {
+        showToast('Jumlah diterima tidak valid (0 s.d. ' + dist.jumlah + ').', 'error');
+        return;
+      }
+      if (qtyInput !== dist.jumlah && !noteInput) {
+        showToast('Terdapat selisih jumlah. Catatan wajib diisi!', 'error');
+        return;
+      }
+
+      const today = getWibTimestamp().slice(0, 10);
+      dist.status = 'Diterima';
+      dist.jumlah_diterima = qtyInput;
+      dist.tanggal_terima = today;
+      if (noteInput) dist.catatan = noteInput;
+
+      let sp = db.stok_posko.find(function(s) { return s.id_posko === dist.id_posko && s.id_jenis === dist.id_jenis; });
+      const stokLama = sp ? sp.jumlah : 0;
+      if (sp) {
+        sp.jumlah = stokLama + qtyInput;
+        sp.tanggal_pembaruan = getWibTimestamp();
+      } else {
+        db.stok_posko.push({
+          id_stok: 'STP' + String(db.stok_posko.length + 1).padStart(2, '0'),
+          id_posko: dist.id_posko,
+          id_jenis: dist.id_jenis,
+          jumlah: qtyInput,
+          tanggal_pembaruan: getWibTimestamp()
+        });
+      }
+
+      recordAuditLog(actorUser.id_pengguna, 'distribusi ' + idDistribusi, 'status=Dikirim', 'status=Diterima; jumlah_diterima=' + qtyInput);
+      saveDatabase();
+      refreshAllViews();
+      showToast('Penerimaan ' + idDistribusi + ' dikonfirmasi & stok posko diperbarui!', 'success');
+    }
+
+    function submitUpdatePoskoForm(e) {
+      e.preventDefault();
+      if (!currentUser || currentUser.peran !== 'POSKO') return;
+      const actorUser = currentUser;
+      const posko = getPoskoById(actorUser.id_posko);
+
+      const kap = parseInt(document.getElementById('editPoskoKapasitas').value, 10);
+      const pengungsi = parseInt(document.getElementById('editPoskoPengungsi').value, 10);
+      const status = document.getElementById('editPoskoStatus').value;
+      const kontak = document.getElementById('editPoskoKontak').value.trim();
+
+      const oldVal = 'kapasitas=' + posko.kapasitas + '; pengungsi=' + posko.jumlahPengungsi + '; status=' + posko.status;
+      posko.kapasitas = kap;
+      posko.jumlahPengungsi = pengungsi;
+      posko.status = status;
+      posko.kontak = kontak;
+
+      recordAuditLog(actorUser.id_pengguna, 'posko ' + posko.id_posko, oldVal, 'kapasitas=' + kap + '; pengungsi=' + pengungsi + '; status=' + status);
+      saveDatabase();
+      refreshAllViews();
+      showToast('Kondisi posko berhasil diperbarui.', 'success');
+    }
+
+    function submitKebutuhanPoskoForm(e) {
+      e.preventDefault();
+      if (!currentUser || currentUser.peran !== 'POSKO') return;
+      const actorUser = currentUser;
+      const idPosko = actorUser.id_posko;
+      const idJenis = document.getElementById('poskoKebJenisId').value;
+      const jumlah = parseInt(document.getElementById('poskoKebJumlah').value, 10);
+      const urgensi = document.getElementById('poskoKebUrgensi').value;
+
+      if (isNaN(jumlah) || jumlah <= 0) return;
+
+      let keb = db.kebutuhan_logistik.find(function(k) { return k.id_posko === idPosko && k.id_jenis === idJenis; });
+      const today = getWibTimestamp().slice(0, 10);
+
+      if (keb) {
+        const oldVal = 'dibutuhkan=' + keb.jumlah_dibutuhkan + '; urgensi=' + keb.tingkatUrgensi;
+        keb.jumlah_dibutuhkan = jumlah;
+        keb.tingkatUrgensi = urgensi;
+        keb.tanggal = today;
+        recordAuditLog(actorUser.id_pengguna, 'kebutuhan ' + keb.id_kebutuhan, oldVal, 'dibutuhkan=' + jumlah + '; urgensi=' + urgensi);
+      } else {
+        const newId = 'KBT' + String(db.kebutuhan_logistik.length + 1).padStart(2, '0');
+        db.kebutuhan_logistik.push({
+          id_kebutuhan: newId,
+          id_posko: idPosko,
+          id_jenis: idJenis,
+          jumlah_dibutuhkan: jumlah,
+          tanggal: today,
+          tingkatUrgensi: urgensi
+        });
+        recordAuditLog(actorUser.id_pengguna, 'kebutuhan ' + newId, '-', 'dibutuhkan=' + jumlah + '; urgensi=' + urgensi);
+      }
+
+      saveDatabase();
+      document.getElementById('poskoKebJumlah').value = '';
+      refreshAllViews();
+      showToast('Kebutuhan logistik posko berhasil disimpan.', 'success');
+    }
+
+    function updateStokPoskoFisik(idJenis) {
+      if (!currentUser || currentUser.peran !== 'POSKO') return;
+      const actorUser = currentUser;
+      const idPosko = actorUser.id_posko;
+      const newQty = parseInt(document.getElementById('stok-input-' + idJenis).value, 10);
+      if (isNaN(newQty) || newQty < 0) return;
+
+      let sp = db.stok_posko.find(function(s) { return s.id_posko === idPosko && s.id_jenis === idJenis; });
+      const nowWib = getWibTimestamp();
+
+      if (sp) {
+        const oldQty = sp.jumlah;
+        sp.jumlah = newQty;
+        sp.tanggal_pembaruan = nowWib;
+        recordAuditLog(actorUser.id_pengguna, 'stok_posko ' + sp.id_stok, 'jumlah=' + oldQty, 'jumlah=' + newQty);
+      } else {
+        const newId = 'STP' + String(db.stok_posko.length + 1).padStart(2, '0');
+        db.stok_posko.push({
+          id_stok: newId,
+          id_posko: idPosko,
+          id_jenis: idJenis,
+          jumlah: newQty,
+          tanggal_pembaruan: nowWib
+        });
+        recordAuditLog(actorUser.id_pengguna, 'stok_posko ' + newId, 'jumlah=0', 'jumlah=' + newQty);
+      }
+
+      saveDatabase();
+      refreshAllViews();
+      showToast('Stok fisik posko berhasil diperbarui.', 'success');
+    }
+
+    function populateStaticSelects() {
+      const jenisOptions = db.jenis_logistik.map(function(j) {
+        return '<option value="' + j.id_jenis + '">' + j.nama + ' (' + j.satuan + ')</option>';
+      }).join('');
+
+      document.getElementById('filterDonasiJenis').innerHTML = '<option value="ALL">Semua Jenis</option>' + jenisOptions;
+      document.getElementById('donaturJenisId').innerHTML = jenisOptions;
+      document.getElementById('distJenisId').innerHTML = jenisOptions;
+      document.getElementById('priorityJenisSelect').innerHTML = jenisOptions;
+      document.getElementById('bmJenisId').innerHTML = jenisOptions;
+      document.getElementById('poskoKebJenisId').innerHTML = jenisOptions;
+
+      const activePoskos = db.posko.filter(function(p) { return p.status === 'Aktif'; });
+      const activePoskoOptions = activePoskos.map(function(p) {
+        return '<option value="' + p.id_posko + '">' + p.nama + ' (' + p.wilayah + ')</option>';
+      }).join('');
+
+      document.getElementById('distPoskoId').innerHTML = activePoskoOptions;
+      document.getElementById('chart3PoskoSelect').innerHTML = '<option value="ALL">Semua Posko Aktif</option>' + activePoskoOptions;
+      document.getElementById('reportPoskoFilter').innerHTML = '<option value="ALL">Semua Posko DKI Jakarta</option>' +
+        db.posko.map(function(p) { return '<option value="' + p.id_posko + '">' + p.nama + '</option>'; }).join('');
+    }
+
+    function refreshAllViews() {
+      populateStaticSelects();
+      renderPublicBencanaAndMap();
+      renderPublicDonasi();
+      if (currentUser && currentUser.peran === 'BPBD') renderBpbdWorkspace();
+      if (currentUser && currentUser.peran === 'POSKO') renderPoskoWorkspace();
+    }
+
+    window.addEventListener('resize', function() {
+      if (leafletMap) leafletMap.invalidateSize(true);
+    });
+
+    window.addEventListener('DOMContentLoaded', function() {
+      const updatedEl = document.getElementById('globalLastUpdated');
+      if (updatedEl) updatedEl.textContent = db.lastUpdated;
+      syncRoleNavigationVisibility();
+      populateStaticSelects();
+      initLeafletMap();
+      renderPublicBencanaAndMap();
+      renderPublicDonasi();
+      switchActorView('masyarakat');
+    });
+  </script>
+</body>
+</html>
